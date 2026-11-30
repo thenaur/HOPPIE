@@ -1,3 +1,4 @@
+
 package com.example.hoppie.features.onboarding
 
 import androidx.compose.animation.core.*
@@ -66,12 +67,10 @@ fun OnboardingScreen(
             ),
         contentAlignment = Alignment.Center
     ) {
-
         Column(
             modifier = Modifier.fillMaxWidth(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-
             Image(
                 painter = painterResource(
                     R.drawable.hoppie_text
@@ -81,33 +80,40 @@ fun OnboardingScreen(
                 contentScale = ContentScale.Fit
             )
 
-            Spacer(modifier = Modifier.height(6.dp))
+            Spacer(modifier = Modifier.height(8.dp))
 
             BoxWithConstraints(
                 modifier = Modifier
-                    .fillMaxWidth(0.90f)
-                    .height(90.dp)
+                    .fillMaxWidth()
+                    .height(100.dp)
             ) {
-
                 val bunnySize = 90.dp
                 val mailboxSize = 65.dp
                 val barHeight = 15.dp
 
-                val barStart = bunnySize / 2
+                val totalGroupWidth = maxWidth * 0.78f
+
+                val groupStart =
+                    (maxWidth - totalGroupWidth) / 2
+
+                val mailboxPosition =
+                    groupStart + totalGroupWidth - mailboxSize
+
+                val barEnd =
+                    mailboxPosition + mailboxSize / 2
 
                 val barWidth =
-                    (maxWidth - barStart - mailboxSize)
+                    (barEnd - groupStart)
                         .coerceAtLeast(0.dp)
 
-                val bunnyPosition =
-                    barWidth * progress.value
+                val progressPosition =
+                    groupStart + barWidth * progress.value
 
-                val trailingOffset =
-                    12.dp * (1f - progress.value)
+                val bunnyPosition =
+                    progressPosition - bunnySize / 2
 
                 val fillWidth =
-                    (bunnyPosition - trailingOffset)
-                        .coerceIn(0.dp, barWidth)
+                    barWidth * progress.value
 
                 val barShape = RoundedCornerShape(50)
 
@@ -115,7 +121,7 @@ fun OnboardingScreen(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .offset(
-                            x = barStart,
+                            x = groupStart,
                             y = (-18).dp
                         )
                         .width(barWidth)
@@ -123,7 +129,6 @@ fun OnboardingScreen(
                         .clip(barShape)
                         .background(Color(0xFFE8ECF8))
                 ) {
-
                     Box(
                         modifier = Modifier
                             .fillMaxHeight()
@@ -156,8 +161,11 @@ fun OnboardingScreen(
                     ),
                     contentDescription = "Mailbox",
                     modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .offset(y = (-5).dp)
+                        .align(Alignment.BottomStart)
+                        .offset(
+                            x = mailboxPosition,
+                            y = (-5).dp
+                        )
                         .size(mailboxSize),
                     contentScale = ContentScale.Fit
                 )
