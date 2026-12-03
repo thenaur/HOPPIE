@@ -1,7 +1,6 @@
 package com.example.hoppie.features.transfers
 
 import android.text.format.DateUtils
-import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,12 +46,22 @@ internal fun TransfersScreen(
     sending: FileTransferState?,
     receiving: FileTransferState?,
     focusOngoingKey: Int = 0,
+    unreadNotificationsCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
     onOpenActive: (received: Boolean) -> Unit
 ) {
     val context = LocalContext.current
     val history = remember(context) { CompletedTransferHistory(context).observe() }
     val records by history.collectAsStateWithLifecycle(initialValue = null)
-    TransfersContent(records, sending, receiving, focusOngoingKey, onOpenActive)
+    TransfersContent(
+        records = records,
+        sending = sending,
+        receiving = receiving,
+        focusOngoingKey = focusOngoingKey,
+        unreadNotificationsCount = unreadNotificationsCount,
+        onOpenNotifications = onOpenNotifications,
+        onOpenActive = onOpenActive
+    )
 }
 
 @Composable
@@ -61,9 +70,10 @@ internal fun TransfersContent(
     sending: FileTransferState?,
     receiving: FileTransferState?,
     focusOngoingKey: Int = 0,
+    unreadNotificationsCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
     onOpenActive: (Boolean) -> Unit
 ) {
-    val context = LocalContext.current
     val sendingActive = sending.isPayloadTransferActive
     val receivingActive = receiving.isPayloadTransferActive
     val hasActive = sendingActive || receivingActive
@@ -82,7 +92,10 @@ internal fun TransfersContent(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 item {
-                    HomeHeader { Toast.makeText(context, "Notifications coming soon", Toast.LENGTH_SHORT).show() }
+                    HomeHeader(
+                        unreadNotificationsCount = unreadNotificationsCount,
+                        onNotifications = onOpenNotifications
+                    )
                 }
                 item { SectionHeading("Transfers") }
                 item { TransferStatusFilters(filter) { filter = it } }
