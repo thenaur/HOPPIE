@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -90,9 +91,9 @@ private fun NearbyDeviceItem(device: NearbyDevice, onConnect: ((String) -> Unit)
                 Button(
                     onClick = { onConnect?.invoke(device.id) },
                     enabled = canConnect && onConnect != null,
-                    modifier = Modifier.heightIn(min = 48.dp).fillMaxWidth(0.42f),
+                    modifier = Modifier.heightIn(min = 48.dp).widthIn(min = 104.dp),
                     shape = RoundedCornerShape(12.dp),
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = HoppiePurple,
                         contentColor = Color.White,
@@ -100,7 +101,12 @@ private fun NearbyDeviceItem(device: NearbyDevice, onConnect: ((String) -> Unit)
                         disabledContentColor = HoppiePurple
                     )
                 ) {
-                    Text(label, style = MaterialTheme.typography.labelLarge)
+                    Text(
+                        label,
+                        style = MaterialTheme.typography.labelLarge,
+                        maxLines = 1,
+                        softWrap = false
+                    )
                 }
             }
             val failure = device.connection as? DeviceConnection.Failed

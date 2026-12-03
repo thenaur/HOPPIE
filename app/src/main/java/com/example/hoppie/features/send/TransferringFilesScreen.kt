@@ -59,7 +59,14 @@ internal fun TransferringFilesScreen(
         TransferFailedScreen(state, onExit = onDone)
         return
     }
-    BackHandler { if (!state.active) onDone() }
+    val canLeaveToTransfers = state.active && onOpenTransfers != null && !state.cancelling
+    val handleBack: () -> Unit = {
+        when {
+            !state.active -> onDone()
+            canLeaveToTransfers -> onOpenTransfers?.invoke()
+        }
+    }
+    BackHandler { handleBack() }
     val label = when {
         state.cancelling -> "Cancelling…"
         state.active -> "Cancel Transfer"
@@ -67,8 +74,8 @@ internal fun TransferringFilesScreen(
     }
     TransferScreenLayout(
         mascot = if (state.status == TransferStatus.Cancelled) R.drawable.failed_mail else R.drawable.transfer_mail,
-        onBack = onDone,
-        backEnabled = !state.active,
+        onBack = handleBack,
+        backEnabled = !state.active || canLeaveToTransfers,
         footer = {
             if (state.active && onOpenTransfers != null) {
                 Column(

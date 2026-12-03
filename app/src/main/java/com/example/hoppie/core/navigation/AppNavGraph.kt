@@ -140,6 +140,15 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
 
     fun selectMain(destination: MainDestination, savePoppedState: Boolean = true) {
         if (destination.screen.route == navController.currentDestination?.route) return
+        if (destination == MainDestination.Home) {
+            if (!navController.popBackStack(Screen.Home.route, inclusive = false)) {
+                navController.navigate(Screen.Home.route) {
+                    popUpTo(navController.graph.findStartDestination().id) { inclusive = true }
+                    launchSingleTop = true
+                }
+            }
+            return
+        }
         navController.navigate(destination.screen.route) {
             popUpTo(navController.graph.findStartDestination().id) { saveState = savePoppedState }
             launchSingleTop = true
@@ -376,8 +385,8 @@ private fun MainNavigationContainer(
             content(barHeightDp)
         }.map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) {
-            barPlaceables.forEach { it.placeRelative(0, constraints.maxHeight - barHeightPx) }
             contentPlaceables.forEach { it.placeRelative(0, 0) }
+            barPlaceables.forEach { it.placeRelative(0, constraints.maxHeight - barHeightPx) }
         }
     }
 }
