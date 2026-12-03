@@ -4,7 +4,6 @@ import android.content.Context
 import com.example.hoppie.core.components.FileOfferDecision
 import com.example.hoppie.core.components.OfferedFile
 import com.example.hoppie.features.receive.IncomingFileOffer
-import com.example.hoppie.features.receive.IncomingFilesActions
 import com.example.hoppie.features.receive.asTransferFile
 import com.example.hoppie.features.send.FileTransferEvent
 import com.example.hoppie.features.send.OutgoingFilesActions
@@ -34,10 +33,10 @@ internal class PdfLink(
     private val role: NearbyRole,
     private val finishSession: () -> Unit,
     private val authenticated: () -> Boolean
-) : PayloadCallback(), IncomingFilesActions {
+) : PayloadCallback(), TransferLink {
     private val store = ReceivedPdfStore(app)
     private val pending = MutableStateFlow<IncomingFileOffer?>(null)
-    val incoming = pending.asStateFlow()
+    override val incoming = pending.asStateFlow()
     @Volatile private var active: BatchAttempt? = null
     val finalReceipt = FinalReceipt()
     private val controls = mutableMapOf<Long, CompletableDeferred<Unit>>()
@@ -59,7 +58,7 @@ internal class PdfLink(
         }
     }
 
-    fun sender(selected: List<SelectedFile>): OutgoingFilesActions = object : OutgoingFilesActions {
+    override fun sender(selected: List<SelectedFile>): OutgoingFilesActions = object : OutgoingFilesActions {
         override suspend fun offerFiles(endpointId: String, manifest: List<OfferedFile>): FileOfferDecision {
             check(role == NearbyRole.Advertiser && authenticated() && endpointId == peer.id && active == null)
             require(manifest.size == selected.size && manifest.size in 1..TransferFrame.MAX_FILES)
@@ -133,7 +132,7 @@ internal class PdfLink(
         check(role == NearbyRole.Discoverer && it.offer.transfer.toString() == offer.sessionId)
     }
 
-    suspend fun rejectBusy(offer: IncomingFileOffer) {
+    override suspend fun rejectBusy(offer: IncomingFileOffer) {
         val tx = incomingAttempt(offer)
         try {
             decline(offer)

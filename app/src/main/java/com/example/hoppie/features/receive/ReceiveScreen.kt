@@ -26,6 +26,7 @@ import com.example.hoppie.core.components.HoppieNotificationCard
 import com.example.hoppie.core.components.TransferHeader
 import com.example.hoppie.core.theme.HOPPIETheme
 import com.example.hoppie.data.nearby.NearbyRole
+import com.example.hoppie.data.nearby.NearbyTransportMode
 import com.example.hoppie.data.nearby.Phase
 import com.example.hoppie.data.nearby.SessionState
 import com.example.hoppie.features.receive.components.nearbyDevicesSection
@@ -149,13 +150,15 @@ internal fun ReceiveScreen(
                 },
                 sessionAction = sessionAction,
                 onStop = onStop,
-                onDismissNotice = dismissAllNotices
+                onDismissNotice = dismissAllNotices,
+                wifiDirect = nearby?.transportMode == NearbyTransportMode.WifiDirect
             )
         }
     }
 }
 
 internal fun receiverDiscoveryStatus(nearby: SessionState): DiscoveryStatus = when {
+    nearby.phase == Phase.Idle && nearby.bluetoothDisabled -> DiscoveryStatus.BluetoothDisabled
     nearby.phase == Phase.Idle && nearby.connectionCancelled -> DiscoveryStatus.Cancelled
     nearby.phase == Phase.Idle -> DiscoveryStatus.Completed
     nearby.role != NearbyRole.Discoverer -> DiscoveryStatus.SessionActive
@@ -199,7 +202,8 @@ internal fun ReceiveContent(
     onConnect: ((String) -> Unit)? = null,
     sessionAction: String? = null,
     onStop: () -> Unit = {},
-    onDismissNotice: () -> Unit = {}
+    onDismissNotice: () -> Unit = {},
+    wifiDirect: Boolean = false
 ) {
     val activeNotice = state.cardNotice ?: state.notice?.let { HoppieNotice.Info(it) }
     FileTransferBackground {
@@ -219,7 +223,11 @@ internal fun ReceiveContent(
             ) {
                 item(key = "mascot") { ReceiveMascot() }
                 item(key = "discovery") {
-                    ReceiveDiscoveryStatus(state.discovery, Modifier.padding(top = 8.dp, bottom = 12.dp))
+                    ReceiveDiscoveryStatus(
+                        state.discovery,
+                        Modifier.padding(top = 8.dp, bottom = 12.dp),
+                        wifiDirect = wifiDirect
+                    )
                 }
                 nearbyDevicesSection(state.devices, onConnect)
             }

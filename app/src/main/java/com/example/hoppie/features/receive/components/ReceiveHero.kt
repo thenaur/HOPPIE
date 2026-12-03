@@ -40,14 +40,24 @@ internal fun ReceiveMascot() {
 }
 
 @Composable
-internal fun ReceiveDiscoveryStatus(status: DiscoveryStatus, modifier: Modifier = Modifier) {
+internal fun ReceiveDiscoveryStatus(
+    status: DiscoveryStatus,
+    modifier: Modifier = Modifier,
+    wifiDirect: Boolean = false
+) {
     val (title, description) = when (status) {
         DiscoveryStatus.Starting, DiscoveryStatus.Scanning ->
-            "Searching for devices..." to "Looking for senders nearby."
+            "Searching for devices..." to if (wifiDirect) {
+                "Looking for senders nearby via Wi-Fi Direct."
+            } else {
+                "Looking for senders nearby."
+            }
         DiscoveryStatus.Completed ->
             "Device search completed" to "Tap Rescan to search again."
         DiscoveryStatus.Cancelled ->
             "Connection cancelled" to "Tap Rescan to search for nearby devices."
+        DiscoveryStatus.BluetoothDisabled ->
+            "Bluetooth is off" to "Enable Bluetooth or use Wi-Fi Direct, then tap Rescan."
         is DiscoveryStatus.Connecting -> {
             val peer = status.peerName.ifBlank { "nearby device" }
             "Connecting to $peer" to "Waiting for the sender to respond."

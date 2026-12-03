@@ -1,5 +1,6 @@
 package com.example.hoppie.data.nearby
 
+import android.bluetooth.BluetoothAdapter
 import com.example.hoppie.core.components.HoppieNotice
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -329,17 +330,132 @@ class NearbySessionTest {
         assertEquals(names(33) + "ACCESS_LOCAL_NETWORK", names(37))
     }
 
+    @Test fun bluetoothConsentAndDisableStateTransitions() {
+        session.bluetoothRequired()
+        assertEquals(Phase.Idle, state.phase)
+        assertTrue(state.bluetoothDisabled)
+        assertEquals(
+            "Bluetooth is required to find nearby devices. Please enable Bluetooth to continue.",
+            state.notice
+        )
+        assertEquals(
+            HoppieNotice.Info(
+                "Bluetooth required",
+                "Bluetooth is required to find nearby devices. Please enable Bluetooth to continue."
+            ),
+            state.cardNotice
+        )
+
+        session.onBluetoothEnabled()
+        assertFalse(state.bluetoothDisabled)
+        assertNull(state.notice)
+        assertNull(state.cardNotice)
+
+        session.onBluetoothDisabled()
+        assertFalse(state.bluetoothDisabled)
+        assertNull(state.notice)
+
+        session.start(NearbyRole.Discoverer)
+        radio.events.started()
+        assertEquals(Phase.Searching, state.phase)
+        session.onBluetoothDisabled()
+        assertEquals(Phase.Idle, state.phase)
+        assertTrue(state.bluetoothDisabled)
+        assertEquals(1, radio.closes)
+        assertEquals(
+            HoppieNotice.Info(
+                "Bluetooth turned off",
+                "Bluetooth was turned off. Please enable Bluetooth to continue."
+            ),
+            state.cardNotice
+        )
+
+        session.bluetoothUnavailable()
+        assertTrue(state.bluetoothDisabled)
+        assertEquals(
+            HoppieNotice.Info(
+                "Bluetooth unavailable",
+                "Bluetooth is not supported on this device. Nearby file transfer requires Bluetooth."
+            ),
+            state.cardNotice
+        )
+    }
+
+    @Test fun bluetoothDisableDuringConnectedSessionClosesTransportAndAllowsRestartOnceEnabled() {
+        acceptLocally(session, radio, NearbyRole.Advertiser, peer)
+        radio.events.result(peer.id, null)
+        assertEquals(Phase.Connected, state.phase)
+
+        session.onBluetoothDisabled()
+        assertEquals(Phase.Idle, state.phase)
+        assertTrue(state.bluetoothDisabled)
+        assertEquals(1, radio.closes)
+        assertNull(state.peer)
+
+        // Late transport callback after Bluetooth shut down is ignored.
+        radio.events.disconnected(peer.id)
+        assertEquals(Phase.Idle, state.phase)
+        assertEquals("Bluetooth was turned off. Please enable Bluetooth to continue.", state.notice)
+
+        // Turning Bluetooth back on clears the warning without restarting Nearby.
+        session.onBluetoothEnabled()
+        assertFalse(state.bluetoothDisabled)
+        assertNull(state.notice)
+        assertEquals(1, radio.starts.size)
+    }
+
+    @Test fun mapBluetoothAdapterStateMapsAllStates() {
+        assertEquals(BluetoothRadioState.On, mapBluetoothAdapterState(BluetoothAdapter.STATE_ON))
+        assertEquals(BluetoothRadioState.TurningOn, mapBluetoothAdapterState(BluetoothAdapter.STATE_TURNING_ON))
+        assertEquals(BluetoothRadioState.TurningOff, mapBluetoothAdapterState(BluetoothAdapter.STATE_TURNING_OFF))
+        assertEquals(BluetoothRadioState.Off, mapBluetoothAdapterState(BluetoothAdapter.STATE_OFF))
+    }
+
+    @Test fun wifiDirectModeIsNotAbortedWhenBluetoothTurnsOff() {
+        session.start(NearbyRole.Discoverer, NearbyTransportMode.WifiDirect)
+        assertEquals(listOf(NearbyRole.Discoverer to NearbyTransportMode.WifiDirect), radio.startsWithMode)
+        assertEquals(NearbyTransportMode.WifiDirect, state.transportMode)
+        radio.events.started()
+        assertEquals(Phase.Searching, state.phase)
+
+        session.onBluetoothDisabled()
+        assertEquals(Phase.Searching, state.phase)
+        assertFalse(state.bluetoothDisabled)
+        assertEquals(0, radio.closes)
+
+        radio.events.found(peer)
+        session.request(peer.id)
+        radio.events.initiated(peer, "5678")
+        session.decide(state, true)
+        radio.events.result(peer.id, null)
+        assertEquals(Phase.Connected, state.phase)
+
+        session.onBluetoothDisabled()
+        assertEquals(Phase.Connected, state.phase)
+        assertEquals(0, radio.closes)
+    }
+
+    @Test fun wifiDirectPermissionsExcludeBluetoothPermissions() {
+        fun wifiNames(sdk: Int) = wifiDirectPermissions(sdk).map { it.substringAfterLast('.') }.toSet()
+        assertEquals(setOf("ACCESS_COARSE_LOCATION"), wifiNames(24))
+        assertEquals(setOf("ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"), wifiNames(31))
+        assertEquals(setOf("NEARBY_WIFI_DEVICES"), wifiNames(33))
+        assertEquals(setOf("NEARBY_WIFI_DEVICES", "ACCESS_LOCAL_NETWORK"), wifiNames(37))
+    }
+
     private class FakeTransport : NearbyTransport {
         lateinit var events: NearbyTransport.Events
         lateinit var rejected: (String?) -> Unit
         val starts = mutableListOf<NearbyRole>()
+        val startsWithMode = mutableListOf<Pair<NearbyRole, NearbyTransportMode>>()
         val stops = mutableListOf<NearbyRole>()
         val requests = mutableListOf<String>()
         val accepts = mutableListOf<String>()
         val rejects = mutableListOf<String>()
         var closes = 0
-        override fun start(role: NearbyRole, events: NearbyTransport.Events) {
+        override fun start(role: NearbyRole, mode: NearbyTransportMode, events: NearbyTransport.Events) {
             starts += role
+            startsWithMode += role to mode
             this.events = events
         }
         override fun request(id: String, events: NearbyTransport.Events) { requests += id }

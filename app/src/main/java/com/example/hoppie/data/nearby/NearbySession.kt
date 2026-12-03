@@ -5,19 +5,22 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 internal enum class NearbyRole { Advertiser, Discoverer }
+internal enum class NearbyTransportMode { BluetoothNearby, WifiDirect }
 internal enum class AcceptOutcome { Succeeded, Failed, Cancelled }
 internal enum class Phase { Idle, Starting, Searching, Requesting, Verify, AwaitingConnectionResult, Declining, Connected }
 internal data class Peer(val id: String, val name: String)
 internal data class SessionState(
     val generation: Long = 0,
     val role: NearbyRole? = null,
+    val transportMode: NearbyTransportMode = NearbyTransportMode.BluetoothNearby,
     val phase: Phase = Phase.Idle,
     val endpoints: Map<String, Peer> = emptyMap(),
     val peer: Peer? = null,
     val digits: String = "",
     val notice: String? = null,
     val cardNotice: HoppieNotice? = null,
-    val connectionCancelled: Boolean = false
+    val connectionCancelled: Boolean = false,
+    val bluetoothDisabled: Boolean = false
 )
 
 /** All calls and callbacks run on the main thread. Each start gets a fresh callback instance. */
@@ -36,7 +39,7 @@ internal interface NearbyTransport {
         fun disconnected(id: String)
     }
 
-    fun start(role: NearbyRole, events: Events)
+    fun start(role: NearbyRole, mode: NearbyTransportMode = NearbyTransportMode.BluetoothNearby, events: Events)
     fun request(id: String, events: Events)
     fun accept(id: String, events: Events)
     fun reject(id: String, onComplete: (String?) -> Unit)
@@ -63,12 +66,20 @@ internal class NearbySession(
         mutable.value = next
     }
 
-    fun start(role: NearbyRole) {
+    fun start(role: NearbyRole, mode: NearbyTransportMode = NearbyTransportMode.BluetoothNearby) {
         if (current.phase != Phase.Idle) return
-        transition(SessionState(generation = current.generation + 1, role = role, phase = Phase.Starting), "start")
+        transition(
+            SessionState(
+                generation = current.generation + 1,
+                role = role,
+                transportMode = mode,
+                phase = Phase.Starting
+            ),
+            "start"
+        )
         val callbacks = Events()
         events = callbacks
-        transport.start(role, callbacks)
+        transport.start(role, mode, callbacks)
     }
 
     fun request(id: String) {
@@ -126,10 +137,56 @@ internal class NearbySession(
         }
     }
 
+    fun bluetoothRequired() {
+        if (current.phase == Phase.Idle) {
+            val detail = "Bluetooth is required to find nearby devices. Please enable Bluetooth to continue."
+            mutable.value = current.copy(
+                notice = detail,
+                cardNotice = HoppieNotice.Info("Bluetooth required", detail),
+                connectionCancelled = false,
+                bluetoothDisabled = true
+            )
+        }
+    }
+
+    fun bluetoothUnavailable() {
+        if (current.phase == Phase.Idle) {
+            val detail = "Bluetooth is not supported on this device. Nearby file transfer requires Bluetooth."
+            mutable.value = current.copy(
+                notice = detail,
+                cardNotice = HoppieNotice.Info("Bluetooth unavailable", detail),
+                connectionCancelled = false,
+                bluetoothDisabled = true
+            )
+        }
+    }
+
+    fun onBluetoothDisabled() {
+        if (current.phase == Phase.Idle) return
+        if (current.transportMode != NearbyTransportMode.BluetoothNearby) return
+        val detail = "Bluetooth was turned off. Please enable Bluetooth to continue."
+        finish(
+            message = detail,
+            cardNotice = HoppieNotice.Info("Bluetooth turned off", detail),
+            bluetoothDisabled = true
+        )
+    }
+
+    fun onBluetoothEnabled() {
+        if (current.phase == Phase.Idle && current.bluetoothDisabled) {
+            mutable.value = current.copy(
+                notice = null,
+                cardNotice = null,
+                bluetoothDisabled = false
+            )
+        }
+    }
+
     private fun finish(
         message: String?,
         cardNotice: HoppieNotice? = null,
-        connectionCancelled: Boolean = false
+        connectionCancelled: Boolean = false,
+        bluetoothDisabled: Boolean = false
     ) {
         val hadSession = events != null
         events = null
@@ -138,7 +195,8 @@ internal class NearbySession(
                 generation = current.generation,
                 notice = message,
                 cardNotice = cardNotice,
-                connectionCancelled = connectionCancelled
+                connectionCancelled = connectionCancelled,
+                bluetoothDisabled = bluetoothDisabled
             ),
             "finish"
         )
@@ -244,7 +302,14 @@ internal class NearbySession(
                         current.phase in connectedOrVerifyingPhases ->
                             HoppieNotice.ConnectionLost()
                         else ->
-                            HoppieNotice.Info("Could not connect", "Please check Wi-Fi and Bluetooth and try again.")
+                            HoppieNotice.Info(
+                                "Could not connect",
+                                if (current.transportMode == NearbyTransportMode.WifiDirect) {
+                                    "Please check Wi-Fi and try again."
+                                } else {
+                                    "Please check Wi-Fi and Bluetooth and try again."
+                                }
+                            )
                     }
                     finish(error, cardNotice = notice)
                 }

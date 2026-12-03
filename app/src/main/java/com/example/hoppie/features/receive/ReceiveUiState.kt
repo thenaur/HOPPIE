@@ -12,6 +12,7 @@ internal sealed interface DiscoveryStatus {
     data object Scanning : DiscoveryStatus
     data object Completed : DiscoveryStatus
     data object Cancelled : DiscoveryStatus
+    data object BluetoothDisabled : DiscoveryStatus
     data class Connecting(val peerName: String) : DiscoveryStatus
     data class Verifying(val peerName: String) : DiscoveryStatus
     data class AwaitingConfirmation(val peerName: String) : DiscoveryStatus

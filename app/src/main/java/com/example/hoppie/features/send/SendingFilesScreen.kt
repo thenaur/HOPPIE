@@ -36,6 +36,7 @@ import com.example.hoppie.core.components.FileSummaryCard
 import com.example.hoppie.core.components.FileTransferBackground
 import com.example.hoppie.core.components.TransferHeader
 import com.example.hoppie.core.theme.HoppiePurple
+import com.example.hoppie.data.nearby.NearbyTransportMode
 import com.example.hoppie.data.nearby.Phase
 import com.example.hoppie.data.nearby.SessionState
 
@@ -92,7 +93,11 @@ private fun SharingStatus(session: SessionState, message: String?) {
         Phase.AwaitingConnectionResult -> "Waiting for confirmation on the other phone"
         Phase.Connected -> message ?: "Waiting for the receiver to review the files."
         Phase.Declining -> "Closing the connection request"
-        else -> "Ask the receiver to tap Connect in HOPPIE."
+        else -> if (session.transportMode == NearbyTransportMode.WifiDirect) {
+            "Ask the receiver to tap Connect in HOPPIE (Wi-Fi Direct)."
+        } else {
+            "Ask the receiver to tap Connect in HOPPIE."
+        }
     }
     Column(
         Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,

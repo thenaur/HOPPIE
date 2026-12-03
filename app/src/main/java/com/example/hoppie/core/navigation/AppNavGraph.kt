@@ -244,7 +244,7 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
                 Box(mainScreenModifier) { ProfileScreen() }
             }
             composable(Screen.Send.route) { entry ->
-                val startNearby = rememberNearbyStart(nearby) { navController.currentBackStackEntry == entry }
+                val startNearby = rememberNearbyStart(nearby, app.bluetooth) { navController.currentBackStackEntry == entry }
                 LaunchedEffect(senderSession?.generation, senderSession?.phase, link) {
                     val connected = nearby.state.value
                     val activeLink = app.transport.link.value
@@ -275,7 +275,7 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
                 }
             }
             composable(Screen.Receive.route) { entry ->
-                val startNearby = rememberNearbyStart(nearby) { navController.currentBackStackEntry == entry }
+                val startNearby = rememberNearbyStart(nearby, app.bluetooth) { navController.currentBackStackEntry == entry }
                 Box(transferScreenModifier) {
                     ReceiveScreen(
                         model = receiver,
