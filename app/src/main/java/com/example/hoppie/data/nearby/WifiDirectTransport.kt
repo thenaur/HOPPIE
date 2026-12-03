@@ -17,6 +17,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import androidx.core.content.ContextCompat
+import com.example.hoppie.data.local.ProfilePreferencesStore
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.EOFException
@@ -84,7 +85,8 @@ internal class WifiDirectTransport(
     private var localDeclined = false
     private var connectionEstablished = false
     private var connectionInfoWaiter: CompletableDeferred<WifiP2pInfo>? = null
-    private val deviceModelName = Build.MODEL.ifBlank { "Android device" }
+    private val deviceModelName: String
+        get() = ProfilePreferencesStore.readDeviceName(app)
 
     private val p2pReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {

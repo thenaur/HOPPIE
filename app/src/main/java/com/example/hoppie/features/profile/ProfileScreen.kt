@@ -95,11 +95,13 @@ internal fun ProfileScreen(
             onDismiss = { activeDialog = null },
             onSave = { updated ->
                 if (viewModel.updateSaveLocation(updated)) {
+                    viewModel.refreshStorage()
                     activeDialog = null
                 }
             },
             onResetDefault = {
                 viewModel.resetSaveLocation()
+                viewModel.refreshStorage()
                 Toast.makeText(context, "Save location reset to default", Toast.LENGTH_SHORT).show()
             }
         )

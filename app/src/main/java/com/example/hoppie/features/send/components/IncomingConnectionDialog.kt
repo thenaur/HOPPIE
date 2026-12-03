@@ -79,7 +79,7 @@ internal fun IncomingConnectionDialog(
                     horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)
                 ) {
                     Image(
-                        painterResource(R.drawable.phone_icon),
+                        painterResource(R.drawable.hoppie_profile),
                         contentDescription = null,
                         modifier = Modifier.size(56.dp)
                     )

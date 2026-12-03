@@ -3,8 +3,8 @@ package com.example.hoppie.data.nearby
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
 import android.content.Context
-import android.os.Build
 import android.util.Log
+import com.example.hoppie.data.local.ProfilePreferencesStore
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import com.google.android.gms.common.api.ApiException
@@ -38,7 +38,8 @@ internal class GoogleNearbyTransport(
     private var client: ConnectionsClient? = null
     private var searching: NearbyRole? = null
     private val strategy = Strategy.P2P_POINT_TO_POINT
-    private val name = Build.MODEL.ifBlank { "Android device" }
+    private val name: String
+        get() = ProfilePreferencesStore.readDeviceName(app)
 
     override fun start(role: NearbyRole, mode: NearbyTransportMode, events: NearbyTransport.Events) {
         if (mode != NearbyTransportMode.BluetoothNearby) {
