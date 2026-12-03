@@ -51,8 +51,10 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.DialogProperties
 import androidx.core.content.ContextCompat
 import com.example.hoppie.R
+import com.example.hoppie.core.navigation.LocalSuppressReopen
 import com.example.hoppie.core.theme.HoppieBlue
 import com.example.hoppie.core.theme.HoppieFileSize
 import com.example.hoppie.core.theme.HoppieLinkBlue
@@ -136,7 +138,9 @@ internal fun SaveLocationDialog(
     onResetDefault: () -> Unit
 ) {
     val context = LocalContext.current
+    val suppressReopen = LocalSuppressReopen.current
     var draftPath by rememberSaveable(currentPath) { mutableStateOf(currentPath) }
+    var pickedNotice by rememberSaveable { mutableStateOf<String?>(null) }
     val resolved = remember(draftPath) { ProfilePreferencesStore.resolveSaveLocationSpec(draftPath) }
     val trimmed = draftPath.trim().trimEnd('/')
 
@@ -153,12 +157,14 @@ internal fun SaveLocationDialog(
             val parsed = parseTreeUriToDisplayPath(treeUri)
             if (parsed != null) {
                 draftPath = parsed
+                pickedNotice = "Folder selected. Tap Save to apply."
             }
         }
     }
 
     AlertDialog(
         onDismissRequest = onDismiss,
+        properties = DialogProperties(dismissOnClickOutside = false),
         containerColor = Color.White,
         shape = RoundedCornerShape(20.dp),
         title = {
@@ -173,7 +179,10 @@ internal fun SaveLocationDialog(
                 )
                 OutlinedTextField(
                     value = draftPath,
-                    onValueChange = { draftPath = it },
+                    onValueChange = {
+                        draftPath = it
+                        pickedNotice = null
+                    },
                     singleLine = true,
                     textStyle = MaterialTheme.typography.bodyLarge.copy(color = HoppiePurple),
                     shape = RoundedCornerShape(12.dp),
@@ -185,12 +194,22 @@ internal fun SaveLocationDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = "Storage path: ${resolved.mediaStoreRelativePath.trimEnd('/')}",
+                    text = "Phone folder: ${resolved.mediaStoreRelativePath.trimEnd('/')}",
                     color = HoppieFileSize,
                     style = MaterialTheme.typography.bodySmall
                 )
+                if (pickedNotice != null) {
+                    Text(
+                        text = pickedNotice!!,
+                        color = Color(0xFF1E7E46),
+                        style = MaterialTheme.typography.bodySmall
+                    )
+                }
                 OutlinedButton(
-                    onClick = { folderPicker.launch(null) },
+                    onClick = {
+                        suppressReopen(true)
+                        folderPicker.launch(null)
+                    },
                     shape = RoundedCornerShape(12.dp),
                     border = BorderStroke(1.dp, HoppieBlue),
                     modifier = Modifier.fillMaxWidth()
@@ -204,6 +223,7 @@ internal fun SaveLocationDialog(
                 TextButton(
                     onClick = {
                         draftPath = ProfilePreferences.DEFAULT_SAVE_LOCATION
+                        pickedNotice = "Reset to default folder."
                         onResetDefault()
                     }
                 ) {
@@ -333,15 +353,15 @@ internal fun AppSettingsDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 SettingToggleRow(
-                    title = "Auto-skip duplicates (SHA-256)",
-                    description = "Detect identical files by SHA-256 hash before receiving.",
+                    title = "Skip duplicate files automatically",
+                    description = "Automatically ignore files you already have so you don't save extra copies.",
                     checked = autoSkipDuplicates,
                     onCheckedChange = onToggleAutoSkipDuplicates
                 )
                 HorizontalDivider(color = Color(0xFFECF1F8))
                 SettingToggleRow(
-                    title = "Auto-cache previews",
-                    description = "Save rendered PDF previews locally for faster offline viewing.",
+                    title = "Save PDF previews for faster viewing",
+                    description = "Keep quick preview snapshots of PDFs on your phone so they open faster next time.",
                     checked = autoCachePreviews,
                     onCheckedChange = onToggleAutoCachePreviews
                 )
@@ -387,6 +407,7 @@ private fun SettingToggleRow(
 @Composable
 internal fun PermissionsStatusDialog(onDismiss: () -> Unit) {
     val context = LocalContext.current
+    val suppressReopen = LocalSuppressReopen.current
     var refreshKey by remember { mutableIntStateOf(0) }
     val requiredPermissions = remember { nearbyPermissions(Build.VERSION.SDK_INT) }
 
@@ -456,7 +477,10 @@ internal fun PermissionsStatusDialog(onDismiss: () -> Unit) {
 
                 if (missingPermissions.isNotEmpty()) {
                     Button(
-                        onClick = { launcher.launch(missingPermissions.toTypedArray()) },
+                        onClick = {
+                            suppressReopen(true)
+                            launcher.launch(missingPermissions.toTypedArray())
+                        },
                         colors = ButtonDefaults.buttonColors(containerColor = HoppiePurple),
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -472,6 +496,7 @@ internal fun PermissionsStatusDialog(onDismiss: () -> Unit) {
 
                 TextButton(
                     onClick = {
+                        suppressReopen(true)
                         val intent = Intent(
                             Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                             Uri.fromParts("package", context.packageName, null)
