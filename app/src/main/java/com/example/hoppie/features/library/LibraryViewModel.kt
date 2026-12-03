@@ -34,12 +34,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     private val integrityResult = MutableStateFlow<FileIntegrityResult?>(null)
     private val deleteTarget = MutableStateFlow<ReceivedFileEntity?>(null)
 
-    private val filteredFiles = combine(searchQuery, selectedCategory, sortOption) { query, category, sort ->
-        Triple(query, category, sort)
-    }.flatMapLatest { (query, category, sort) ->
+    private val allFiles = sortOption.flatMapLatest { sort ->
         repository.observeFiles(
-            searchQuery = query,
-            category = category.categoryKey,
+            searchQuery = "",
+            category = null,
             sortOption = sort
         )
     }
@@ -81,12 +79,24 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     val uiState: StateFlow<LibraryUiState> = combine(
-        filteredFiles,
+        allFiles,
         controlsFlow,
         dialogsFlow
     ) { files, controls, dialogs ->
+        val normalizedQuery = controls.query.trim()
+        val categoryCounts = LibraryCategoryFilter.cardCategories.associateWith { category ->
+            files.count { category.matches(it) }
+        }
+        val filtered = files.filter { file ->
+            val matchesCategory = controls.category.matches(file)
+            val matchesQuery = normalizedQuery.isEmpty() ||
+                file.fileName.contains(normalizedQuery, ignoreCase = true) ||
+                file.senderName.contains(normalizedQuery, ignoreCase = true)
+            matchesCategory && matchesQuery
+        }
         LibraryUiState(
-            files = files,
+            files = filtered,
+            categoryCounts = categoryCounts,
             searchQuery = controls.query,
             selectedCategory = controls.category,
             sortOption = controls.sort,
@@ -124,7 +134,11 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
     }
 
     fun onSelectCategory(category: LibraryCategoryFilter) {
-        selectedCategory.value = category
+        selectedCategory.value = if (selectedCategory.value == category && category != LibraryCategoryFilter.All) {
+            LibraryCategoryFilter.All
+        } else {
+            category
+        }
     }
 
     fun onSelectSort(option: LibrarySortOption) {

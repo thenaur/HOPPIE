@@ -26,6 +26,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -45,14 +46,14 @@ import com.example.hoppie.features.library.components.DeleteFileConfirmDialog
 import com.example.hoppie.features.library.components.FileInfoDialog
 import com.example.hoppie.features.library.components.FilePreviewDialog
 import com.example.hoppie.features.library.components.LibraryBrandHeader
-import com.example.hoppie.features.library.components.LibraryCategoryChips
+import com.example.hoppie.features.library.components.LibraryCategoryCardsGrid
 import com.example.hoppie.features.library.components.LibraryFileGridCard
 import com.example.hoppie.features.library.components.LibraryFileListCard
+import com.example.hoppie.features.library.components.LibraryFilesSectionHeader
 import com.example.hoppie.features.library.components.LibrarySearchBar
-import com.example.hoppie.features.library.components.LibrarySortAndLayoutRow
 import com.example.hoppie.features.library.components.LibraryTitleSection
 
-private val LibraryScreenBackground = Color(0xFFF6F8FC)
+private val LibraryTopTint = Color(0xFFE7EEF9)
 
 @Composable
 internal fun LibraryScreen(
@@ -135,10 +136,18 @@ internal fun LibraryScreenContent(
     onShowFileInfo: (ReceivedFileEntity) -> Unit,
     onRequestDeleteFile: (ReceivedFileEntity) -> Unit
 ) {
+    val backgroundBrush = Brush.verticalGradient(
+        colorStops = arrayOf(
+            0.0f to LibraryTopTint,
+            0.18f to Color.White,
+            1.0f to Color.White
+        )
+    )
+
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(LibraryScreenBackground),
+            .background(backgroundBrush),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -146,7 +155,7 @@ internal fun LibraryScreenContent(
                 .widthIn(max = 560.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp)
+                .padding(horizontal = 18.dp, vertical = 6.dp)
         ) {
             LibraryBrandHeader(
                 unreadNotificationsCount = unreadNotificationsCount,
@@ -154,20 +163,23 @@ internal fun LibraryScreenContent(
             )
             Spacer(Modifier.height(10.dp))
             LibraryTitleSection()
-            Spacer(Modifier.height(14.dp))
+            Spacer(Modifier.height(12.dp))
             LibrarySearchBar(
                 query = state.searchQuery,
                 onQueryChange = onSearchQueryChange
             )
-            Spacer(Modifier.height(14.dp))
-            LibraryCategoryChips(
+            Spacer(Modifier.height(18.dp))
+            LibraryCategoryCardsGrid(
                 selected = state.selectedCategory,
+                categoryCounts = state.categoryCounts,
                 onSelect = onSelectCategory
             )
-            Spacer(Modifier.height(12.dp))
-            LibrarySortAndLayoutRow(
+            Spacer(Modifier.height(22.dp))
+            LibraryFilesSectionHeader(
+                selectedCategory = state.selectedCategory,
                 sortOption = state.sortOption,
                 viewMode = state.viewMode,
+                onClearCategory = { onSelectCategory(LibraryCategoryFilter.All) },
                 onSelectSort = onSelectSort,
                 onToggleViewMode = onToggleViewMode
             )
@@ -179,7 +191,7 @@ internal fun LibraryScreenContent(
                         state.selectedCategory != LibraryCategoryFilter.All
                 )
             } else if (state.viewMode == LibraryViewMode.List) {
-                Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     state.files.forEach { file ->
                         LibraryFileListCard(
                             file = file,
@@ -225,7 +237,7 @@ private fun LibraryEmptyState(hasActiveFilter: Boolean) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 18.dp)
+            .padding(top = 12.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(Color.White, RoundedCornerShape(20.dp))
             .border(1.dp, Color(0xFFE6ECF5), RoundedCornerShape(20.dp))
@@ -246,9 +258,9 @@ private fun LibraryEmptyState(hasActiveFilter: Boolean) {
         )
         Text(
             text = if (hasActiveFilter) {
-                "Try a different search keyword or category filter."
+                "Try a different search keyword or category."
             } else {
-                "Files you receive through HOPPIE will be indexed here automatically with SHA-256 verification."
+                "Files you receive through HOPPIE will appear here automatically with SHA-256 verification."
             },
             color = HoppieFileSize,
             style = MaterialTheme.typography.bodyMedium,
@@ -262,7 +274,16 @@ private fun LibraryEmptyState(hasActiveFilter: Boolean) {
 private fun LibraryScreenPreview() {
     HOPPIETheme {
         LibraryScreenContent(
-            state = LibraryUiState(files = sampleLibraryPreviewFiles),
+            state = LibraryUiState(
+                files = sampleLibraryPreviewFiles,
+                categoryCounts = mapOf(
+                    LibraryCategoryFilter.Documents to 1,
+                    LibraryCategoryFilter.Presentations to 0,
+                    LibraryCategoryFilter.Pdf to 1,
+                    LibraryCategoryFilter.Images to 12,
+                    LibraryCategoryFilter.Programming to 1
+                )
+            ),
             onSearchQueryChange = {},
             onSelectCategory = {},
             onSelectSort = {},

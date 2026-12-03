@@ -1,6 +1,5 @@
 package com.example.hoppie.features.send.components
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -20,11 +19,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.hoppie.R
+import com.example.hoppie.core.components.FileThumbnail
 import com.example.hoppie.core.theme.HoppieCardShadow
 import com.example.hoppie.core.theme.HoppieFileSize
 import com.example.hoppie.core.theme.HoppiePurple
@@ -42,11 +41,13 @@ internal fun SelectedFileItem(file: SelectedFile, onRemove: () -> Unit, modifier
                 .padding(start = 14.dp, end = 5.dp, top = 4.dp, bottom = 4.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painterResource(file.category.icon),
-                contentDescription = null,
-                modifier = Modifier.size(34.dp),
-                contentScale = ContentScale.Fit
+            FileThumbnail(
+                category = file.category,
+                fileName = file.name,
+                uri = file.uri,
+                mimeType = file.mimeType,
+                size = 40.dp,
+                cornerRadius = 10.dp
             )
             Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
                 Text(

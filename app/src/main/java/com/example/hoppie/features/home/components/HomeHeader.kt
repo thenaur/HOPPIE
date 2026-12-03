@@ -5,7 +5,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -16,9 +15,13 @@ import androidx.compose.ui.unit.dp
 import com.example.hoppie.R
 import com.example.hoppie.core.theme.HoppiePurple
 import com.example.hoppie.core.theme.HoppieWordmark
+import com.example.hoppie.features.notifications.components.NotificationBellButton
 
 @Composable
-internal fun HomeHeader(onNotifications: () -> Unit) {
+internal fun HomeHeader(
+    unreadNotificationsCount: Int = 0,
+    onNotifications: () -> Unit
+) {
     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Row(
             Modifier.weight(1f),
@@ -34,8 +37,9 @@ internal fun HomeHeader(onNotifications: () -> Unit) {
                 overflow = TextOverflow.Ellipsis
             )
         }
-        IconButton(onClick = onNotifications, modifier = Modifier.size(48.dp)) {
-            Image(painterResource(R.drawable.notification_bell), "Notifications", Modifier.size(36.dp))
-        }
+        NotificationBellButton(
+            unreadCount = unreadNotificationsCount,
+            onClick = onNotifications
+        )
     }
 }

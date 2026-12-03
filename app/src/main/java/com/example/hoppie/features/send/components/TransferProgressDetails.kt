@@ -2,14 +2,12 @@ package com.example.hoppie.features.send.components
 
 import androidx.compose.animation.core.animateIntAsState
 import androidx.compose.animation.core.tween
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -18,11 +16,11 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.example.hoppie.core.components.FileThumbnail
 import com.example.hoppie.core.theme.HoppieFileSize
 import com.example.hoppie.core.theme.HoppiePurple
 import com.example.hoppie.features.send.FileTransferState
@@ -87,7 +85,15 @@ internal fun TransferFileItem(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(painterResource(file.category.icon), null, Modifier.size(32.dp))
+            val previewUri = transfer.savedUri ?: file.uri.takeIf { it.scheme == "content" || it.scheme == "file" }
+            FileThumbnail(
+                category = file.category,
+                fileName = file.name,
+                uri = previewUri,
+                mimeType = file.mimeType,
+                size = 42.dp,
+                cornerRadius = 10.dp
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Text(file.name, style = MaterialTheme.typography.bodyLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text(
