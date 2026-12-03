@@ -1,5 +1,11 @@
 package com.example.hoppie.core.navigation
 
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.widget.Toast
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.core.tween
@@ -19,13 +25,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.SubcomposeLayout
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -36,11 +45,13 @@ import androidx.navigation.compose.rememberNavController
 import com.example.hoppie.HoppieApplication
 import com.example.hoppie.core.components.BottomNavBar
 import com.example.hoppie.core.components.HoppieNotice
+import com.example.hoppie.core.utils.FilePreviewHelper
 import com.example.hoppie.data.local.HoppieNotificationStore
 import com.example.hoppie.data.local.NotificationCategory
 import com.example.hoppie.data.local.ProfilePreferencesStore
 import com.example.hoppie.data.nearby.NearbyRole
 import com.example.hoppie.data.nearby.Phase
+import com.example.hoppie.data.repository.FileRedistributionHook
 import com.example.hoppie.features.home.HomeScreen
 import com.example.hoppie.features.library.LibraryScreen
 import com.example.hoppie.features.notifications.NotificationsScreen
@@ -58,7 +69,26 @@ import com.example.hoppie.features.transfers.TransfersScreen
 @Composable
 fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
     val navController = rememberNavController()
-    val app = LocalContext.current.applicationContext as HoppieApplication
+    val context = LocalContext.current
+    val app = context.applicationContext as HoppieApplication
+    val suppressReopen = LocalSuppressReopen.current
+    var askedNotificationPermission by rememberSaveable { mutableStateOf(false) }
+    val notificationPermissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { }
+    LaunchedEffect(Unit) {
+        if (!askedNotificationPermission && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            askedNotificationPermission = true
+            val granted = ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                suppressReopen(true)
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+        }
+    }
     val notificationStore = remember(app) { HoppieNotificationStore.getInstance(app) }
     val notificationRecords by notificationStore.notifications.collectAsStateWithLifecycle()
     val unreadNotificationsCount = notificationRecords.count { !it.isRead }
@@ -280,6 +310,26 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
             composable(Screen.Library.route) {
                 Box(mainScreenModifier) {
                     LibraryScreen(
+                        onRedistributeFile = FileRedistributionHook { file ->
+                            val uri = FilePreviewHelper.resolveShareableUri(app, file.filePath)
+                            if (uri == null) {
+                                Toast.makeText(
+                                    context,
+                                    "This file is no longer available on this device.",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                            } else {
+                                if (sender.state.value.transfer?.active == false) {
+                                    if (sender.state.value.transfer?.status == TransferStatus.Completed) {
+                                        sender.finishCompletedTransfer()
+                                    } else {
+                                        sender.closeTransfer()
+                                    }
+                                }
+                                sender.addFiles(listOf(uri))
+                                navController.navigate(Screen.Send.route) { launchSingleTop = true }
+                            }
+                        },
                         unreadNotificationsCount = unreadNotificationsCount,
                         onOpenNotifications = ::openNotifications
                     )
@@ -287,7 +337,13 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
             }
             composable(Screen.Transfers.route) {
                 Box(mainScreenModifier) {
-                    TransfersScreen(sendingState.transfer, receivingState.transfer, ongoingFocusKey) { received ->
+                    TransfersScreen(
+                        sending = sendingState.transfer,
+                        receiving = receivingState.transfer,
+                        focusOngoingKey = ongoingFocusKey,
+                        unreadNotificationsCount = unreadNotificationsCount,
+                        onOpenNotifications = ::openNotifications
+                    ) { received ->
                         val route = if (received) Screen.Receive.route else Screen.Send.route
                         navController.navigate(route) {
                             popUpTo(Screen.Transfers.route) { inclusive = true }

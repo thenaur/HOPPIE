@@ -29,8 +29,9 @@ data class HoppieNotificationRecord(
 )
 
 class HoppieNotificationStore(context: Context) {
+    private val appContext = context.applicationContext
     private val prefs: SharedPreferences =
-        context.applicationContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        appContext.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
 
     private val _notifications = MutableStateFlow(loadAll())
     val notifications: StateFlow<List<HoppieNotificationRecord>> = _notifications.asStateFlow()
@@ -74,6 +75,7 @@ class HoppieNotificationStore(context: Context) {
             )
             val updated = (listOf(entry) + current).take(MAX_RECORDS)
             persist(updated)
+            HoppieSystemNotifier.notify(appContext, category, cleanTitle, cleanMessage)
         }
     }
 
