@@ -5,6 +5,7 @@ import com.example.hoppie.data.nearby.AcceptOutcome
 import com.example.hoppie.data.nearby.NearbyRole
 import com.example.hoppie.data.nearby.NearbySession
 import com.example.hoppie.data.nearby.NearbyTransport
+import com.example.hoppie.data.nearby.NearbyTransportMode
 import com.example.hoppie.data.nearby.Peer
 import com.example.hoppie.data.nearby.Phase
 import org.junit.Assert.assertEquals
@@ -56,7 +57,9 @@ class NotificationsLogicTest {
 
     private class StubTransport : NearbyTransport {
         lateinit var events: NearbyTransport.Events
-        override fun start(role: NearbyRole, events: NearbyTransport.Events) { this.events = events }
+        override fun start(role: NearbyRole, mode: NearbyTransportMode, events: NearbyTransport.Events) {
+            this.events = events
+        }
         override fun request(id: String, events: NearbyTransport.Events) {}
         override fun accept(id: String, events: NearbyTransport.Events) {}
         override fun reject(id: String, onComplete: (String?) -> Unit) = onComplete(null)

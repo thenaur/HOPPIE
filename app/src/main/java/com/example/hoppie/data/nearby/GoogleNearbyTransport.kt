@@ -1,5 +1,7 @@
 package com.example.hoppie.data.nearby
 
+import android.bluetooth.BluetoothAdapter
+import android.bluetooth.BluetoothManager
 import android.content.Context
 import android.util.Log
 import com.example.hoppie.data.local.ProfilePreferencesStore
@@ -25,8 +27,12 @@ internal fun logNearby(message: String) {
     Log.d("HOPPIE-Nearby", message)
 }
 
-internal class GoogleNearbyTransport(context: Context, private val state: () -> SessionState) : NearbyTransport {
-    private val currentLink = MutableStateFlow<PdfLink?>(null)
+internal class GoogleNearbyTransport(
+    context: Context,
+    private val state: () -> SessionState,
+    private val bluetoothState: () -> BluetoothRadioState = { readBluetoothRadioState(context) }
+) : NearbyTransport {
+    private val currentLink = MutableStateFlow<TransferLink?>(null)
     val link = currentLink.asStateFlow()
     private val app = context.applicationContext
     private var client: ConnectionsClient? = null
@@ -35,7 +41,23 @@ internal class GoogleNearbyTransport(context: Context, private val state: () -> 
     private val name: String
         get() = ProfilePreferencesStore.readDeviceName(app)
 
-    override fun start(role: NearbyRole, events: NearbyTransport.Events) {
+    override fun start(role: NearbyRole, mode: NearbyTransportMode, events: NearbyTransport.Events) {
+        if (mode != NearbyTransportMode.BluetoothNearby) {
+            events.failed("Nearby Connections requires Bluetooth mode.")
+            return
+        }
+        val hardwareEnabled = isBluetoothHardwareEnabled(app)
+        when {
+            bluetoothState() != BluetoothRadioState.On || !hardwareEnabled -> {
+                val message = if (bluetoothState() == BluetoothRadioState.Unsupported) {
+                    "Bluetooth is not supported on this device. Nearby file transfer requires Bluetooth."
+                } else {
+                    "Bluetooth is required to find nearby devices. Please enable Bluetooth to continue."
+                }
+                events.failed(message)
+                return
+            }
+        }
         val availability = GoogleApiAvailability.getInstance()
         val status = availability.isGooglePlayServicesAvailable(app)
         if (status != ConnectionResult.SUCCESS) {
@@ -90,7 +112,7 @@ internal class GoogleNearbyTransport(context: Context, private val state: () -> 
         override fun onDisconnected(id: String) {
             logNearby("sdk onDisconnected endpoint=$id")
             val current = state()
-            val receipt = currentLink.value?.finalReceipt?.takeIf {
+            val receipt = (currentLink.value as? PdfLink)?.finalReceipt?.takeIf {
                 current.generation == generation && current.peer?.id == id
             }
             if (receipt == null) events.disconnected(id)
@@ -146,11 +168,20 @@ internal class GoogleNearbyTransport(context: Context, private val state: () -> 
     }
 
     override fun close() {
-        currentLink.value?.close()
+        (currentLink.value as? PdfLink)?.close()
         currentLink.value = null
         searching?.let(::stopSearch)
         client?.stopAllEndpoints()
         client = null
+    }
+
+    private fun isBluetoothHardwareEnabled(context: Context): Boolean {
+        val adapter = context.getSystemService(BluetoothManager::class.java)?.adapter ?: return false
+        return try {
+            adapter.isEnabled && adapter.state == BluetoothAdapter.STATE_ON
+        } catch (_: SecurityException) {
+            false
+        }
     }
 
     private inline fun task(noinline failed: (String) -> Unit, operation: () -> Task<Void>) {
