@@ -35,13 +35,18 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.hoppie.HoppieApplication
 import com.example.hoppie.core.components.BottomNavBar
+import com.example.hoppie.core.components.HoppieNotice
+import com.example.hoppie.data.local.HoppieNotificationStore
+import com.example.hoppie.data.local.NotificationCategory
 import com.example.hoppie.data.nearby.NearbyRole
 import com.example.hoppie.data.nearby.Phase
 import com.example.hoppie.features.home.HomeScreen
 import com.example.hoppie.features.library.LibraryScreen
+import com.example.hoppie.features.notifications.NotificationsScreen
 import com.example.hoppie.features.profile.ProfileScreen
 import com.example.hoppie.features.receive.ReceiveScreen
 import com.example.hoppie.features.receive.ReceiveViewModel
+import com.example.hoppie.features.send.FileTransferState
 import com.example.hoppie.features.send.SendScreen
 import com.example.hoppie.features.send.SendViewModel
 import com.example.hoppie.features.send.TransferStatus
@@ -53,12 +58,18 @@ import com.example.hoppie.features.transfers.TransfersScreen
 fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
     val navController = rememberNavController()
     val app = LocalContext.current.applicationContext as HoppieApplication
+    val notificationStore = remember(app) { HoppieNotificationStore.getInstance(app) }
+    val notificationRecords by notificationStore.notifications.collectAsStateWithLifecycle()
+    val unreadNotificationsCount = notificationRecords.count { !it.isRead }
     val nearby = app.nearby
     val link by app.transport.link.collectAsStateWithLifecycle()
     val reopenCoordinator: AppReopenCoordinator = viewModel()
     val sender: SendViewModel = viewModel()
     val receiver: ReceiveViewModel = viewModel {
-        ReceiveViewModel { transfer, peer -> CompletedTransferHistory(app).record(transfer, received = true, peerName = peer) }
+        ReceiveViewModel { transfer, peer ->
+            CompletedTransferHistory(app).record(transfer, received = true, peerName = peer)
+            recordTransferNotification(notificationStore, transfer, received = true, peerName = peer)
+        }
     }
     var ongoingFocusKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(link) {
@@ -99,7 +110,28 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
     }
 
     LaunchedEffect(session.phase) {
-        if (session.phase == Phase.Idle) sender.stopWaitingForReceiver()
+        if (session.phase == Phase.Idle) {
+            sender.stopWaitingForReceiver(sessionNotice = session.cardNotice, endedByPeer = true)
+        }
+    }
+
+    LaunchedEffect(session.cardNotice) {
+        session.cardNotice?.let { recordNoticeNotification(notificationStore, it) }
+    }
+
+    LaunchedEffect(sendingState.connectionNotice) {
+        sendingState.connectionNotice?.let { recordNoticeNotification(notificationStore, it) }
+    }
+
+    LaunchedEffect(receivingState.cardNotice) {
+        receivingState.cardNotice?.let { recordNoticeNotification(notificationStore, it) }
+    }
+
+    LaunchedEffect(sendingState.transfer?.status) {
+        val transfer = sendingState.transfer
+        if (transfer != null && !transfer.active) {
+            recordTransferNotification(notificationStore, transfer, received = false, peerName = transfer.recipientName)
+        }
     }
 
     fun selectMain(destination: MainDestination, savePoppedState: Boolean = true) {
@@ -121,6 +153,10 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
     fun openTransfersFromProgress() {
         ongoingFocusKey++
         selectMain(MainDestination.Transfers, savePoppedState = false)
+    }
+
+    fun openNotifications() {
+        navController.navigate(Screen.Notifications.route) { launchSingleTop = true }
     }
 
     val readyForNavigation = backStackEntry != null
@@ -166,7 +202,7 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
     }
 
     val colors = MaterialTheme.colorScheme
-    val transferRoutes = remember { setOf(Screen.Send.route, Screen.Receive.route) }
+    val transferRoutes = remember { setOf(Screen.Send.route, Screen.Receive.route, Screen.Notifications.route) }
     val mainScreenInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     val transferScreenInsets = WindowInsets.systemBars.only(
         WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
@@ -227,7 +263,12 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
                 }
             }
             composable(Screen.Library.route) {
-                Box(mainScreenModifier) { LibraryScreen() }
+                Box(mainScreenModifier) {
+                    LibraryScreen(
+                        unreadNotificationsCount = unreadNotificationsCount,
+                        onOpenNotifications = ::openNotifications
+                    )
+                }
             }
             composable(Screen.Transfers.route) {
                 Box(mainScreenModifier) {
@@ -241,14 +282,26 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
                 }
             }
             composable(Screen.Profile.route) {
-                Box(mainScreenModifier) { ProfileScreen() }
+                Box(mainScreenModifier) {
+                    ProfileScreen(
+                        unreadNotificationsCount = unreadNotificationsCount,
+                        onOpenNotifications = ::openNotifications
+                    )
+                }
+            }
+            composable(Screen.Notifications.route) {
+                Box(transferScreenModifier) {
+                    NotificationsScreen(onBack = { navController.popBackStack() })
+                }
             }
             composable(Screen.Send.route) { entry ->
                 val startNearby = rememberNearbyStart(nearby) { navController.currentBackStackEntry == entry }
                 LaunchedEffect(senderSession?.generation, senderSession?.phase, link) {
                     val connected = nearby.state.value
                     val activeLink = app.transport.link.value
-                    if (connected.phase == Phase.Idle) sender.stopWaitingForReceiver()
+                    if (connected.phase == Phase.Idle) {
+                        sender.stopWaitingForReceiver(sessionNotice = connected.cardNotice, endedByPeer = true)
+                    }
                     if (connected == senderSession && connected.phase == Phase.Connected && activeLink != null) {
                         val peer = checkNotNull(connected.peer)
                         sender.offerConnectedFiles(connected.generation, peer.id, peer.name, activeLink::sender)
@@ -322,5 +375,75 @@ private fun MainNavigationContainer(
             barPlaceables.forEach { it.placeRelative(0, constraints.maxHeight - barHeightPx) }
             contentPlaceables.forEach { it.placeRelative(0, 0) }
         }
+    }
+}
+
+private fun recordNoticeNotification(store: HoppieNotificationStore, notice: HoppieNotice) {
+    when (notice) {
+        is HoppieNotice.FilesDeclined -> store.record(
+            category = NotificationCategory.Declined,
+            title = "Files declined",
+            message = notice.message
+        )
+        is HoppieNotice.ConnectionDeclined -> store.record(
+            category = NotificationCategory.Declined,
+            title = "Connection declined",
+            message = notice.message
+        )
+        is HoppieNotice.ConnectionLost -> store.record(
+            category = NotificationCategory.ConnectionLost,
+            title = "Connection Lost",
+            message = notice.detail
+        )
+        is HoppieNotice.ConnectionFailed -> store.record(
+            category = NotificationCategory.ConnectionFailed,
+            title = "Connection failed",
+            message = notice.message
+        )
+        is HoppieNotice.Info -> {
+            val category = when {
+                notice.title.contains("declined", ignoreCase = true) -> NotificationCategory.Declined
+                notice.title.contains("cancelled", ignoreCase = true) ||
+                    notice.title.contains("stopped", ignoreCase = true) -> NotificationCategory.StoppedSharing
+                notice.title.contains("failed", ignoreCase = true) -> NotificationCategory.ConnectionFailed
+                else -> NotificationCategory.Info
+            }
+            store.record(
+                category = category,
+                title = notice.title,
+                message = notice.detail ?: notice.title
+            )
+        }
+    }
+}
+
+private fun recordTransferNotification(
+    store: HoppieNotificationStore,
+    transfer: FileTransferState,
+    received: Boolean,
+    peerName: String?
+) {
+    val count = transfer.files.size
+    val fileLabel = "$count file${if (count == 1) "" else "s"}"
+    val peer = peerName?.takeIf { it.isNotBlank() } ?: "nearby device"
+    when (transfer.status) {
+        TransferStatus.Completed -> store.record(
+            category = NotificationCategory.TransferCompleted,
+            title = if (received) "Files received" else "Files sent",
+            message = if (received) "Received $fileLabel from $peer." else "Sent $fileLabel to $peer."
+        )
+        TransferStatus.Cancelled -> store.record(
+            category = NotificationCategory.StoppedSharing,
+            title = "Transfer stopped",
+            message = "Transfer of $fileLabel with $peer was cancelled."
+        )
+        TransferStatus.Failed -> store.record(
+            category = NotificationCategory.ConnectionFailed,
+            title = "Transfer failed",
+            message = transfer.message ?: "Connection failed. Tap rescan when ready to send again."
+        )
+        TransferStatus.Preparing,
+        TransferStatus.Transferring,
+        TransferStatus.Verifying -> Unit
     }
 }

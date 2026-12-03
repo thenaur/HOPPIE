@@ -44,29 +44,43 @@ import com.example.hoppie.core.theme.HoppieWordmark
 import com.example.hoppie.data.repository.LibrarySortOption
 import com.example.hoppie.features.library.LibraryCategoryFilter
 import com.example.hoppie.features.library.LibraryViewMode
+import com.example.hoppie.features.notifications.components.NotificationBellButton
 
 private val ActiveChipFill = Color(0xFF45429A)
 private val ControlBorder = Color(0xFFDCE4F2)
 private val SearchBarFill = Color(0xFFF3F6FC)
 
 @Composable
-internal fun LibraryBrandHeader(modifier: Modifier = Modifier) {
+internal fun LibraryBrandHeader(
+    unreadNotificationsCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
+    modifier: Modifier = Modifier
+) {
     Row(
         modifier = modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Image(
-            painter = painterResource(R.drawable.hoppie_head),
-            contentDescription = null,
-            modifier = Modifier.size(54.dp)
-        )
-        Text(
-            text = "HOPPIE",
-            color = HoppiePurple,
-            style = HoppieWordmark,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
+        Row(
+            modifier = Modifier.weight(1f),
+            horizontalArrangement = Arrangement.spacedBy(4.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(R.drawable.hoppie_head),
+                contentDescription = null,
+                modifier = Modifier.size(54.dp)
+            )
+            Text(
+                text = "HOPPIE",
+                color = HoppiePurple,
+                style = HoppieWordmark,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis
+            )
+        }
+        NotificationBellButton(
+            unreadCount = unreadNotificationsCount,
+            onClick = onOpenNotifications
         )
     }
 }

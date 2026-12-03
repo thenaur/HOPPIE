@@ -51,7 +51,11 @@ private enum class ActiveProfileDialog {
 }
 
 @Composable
-internal fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
+internal fun ProfileScreen(
+    unreadNotificationsCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
+    viewModel: ProfileViewModel = viewModel()
+) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var activeDialog by rememberSaveable { mutableStateOf<ActiveProfileDialog?>(null) }
@@ -62,6 +66,8 @@ internal fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
 
     ProfileScreenContent(
         state = state,
+        unreadNotificationsCount = unreadNotificationsCount,
+        onOpenNotifications = onOpenNotifications,
         onEditDeviceName = { activeDialog = ActiveProfileDialog.EditDeviceName },
         onOpenSaveLocation = { activeDialog = ActiveProfileDialog.SaveLocation },
         onOpenStorage = {
@@ -137,6 +143,8 @@ internal fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
 @Composable
 internal fun ProfileScreenContent(
     state: ProfileUiState,
+    unreadNotificationsCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
     onEditDeviceName: () -> Unit,
     onOpenSaveLocation: () -> Unit,
     onOpenStorage: () -> Unit,
@@ -204,7 +212,10 @@ internal fun ProfileScreenContent(
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            ProfileHeader()
+            ProfileHeader(
+                unreadNotificationsCount = unreadNotificationsCount,
+                onOpenNotifications = onOpenNotifications
+            )
             Spacer(Modifier.height(14.dp))
             ProfileIdentitySection(
                 deviceName = state.deviceName,
