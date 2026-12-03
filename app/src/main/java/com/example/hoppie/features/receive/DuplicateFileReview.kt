@@ -19,6 +19,11 @@ internal data class DuplicateFileReview(
         )
     }
 
+    fun skipAll(): DuplicateFileReview = copy(
+        remaining = emptyList(),
+        skippedIds = skippedIds + remaining.map { it.id }
+    )
+
     fun destinations(files: List<OfferedFile>): Map<String, String> {
         check(remaining.isEmpty())
         val usedNames = existingNames.toMutableSet()

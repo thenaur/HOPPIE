@@ -4,12 +4,14 @@ import android.content.ContentUris
 import android.content.ContentValues
 import android.content.Context
 import android.net.Uri
-import androidx.core.content.FileProvider
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.FileProvider
 import com.example.hoppie.core.components.OfferedFile
 import com.example.hoppie.core.components.sha256
+import com.example.hoppie.data.local.ProfilePreferencesStore
+import com.example.hoppie.data.local.SaveLocationSpec
 import com.example.hoppie.features.receive.StoredFile
 import com.google.android.gms.nearby.connection.Payload
 import java.io.File
@@ -22,18 +24,40 @@ import kotlinx.coroutines.withContext
 
 internal class ReceivedPdfStore(private val app: Context) {
     private val resolver get() = app.contentResolver
-    private val folder = "${Environment.DIRECTORY_DOWNLOADS}/HOPPIE/"
-    private val legacyFolder get() = File(app.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: app.filesDir, "HOPPIE")
+
+    private fun activeSpec(): SaveLocationSpec =
+        ProfilePreferencesStore.resolveSaveLocationSpec(ProfilePreferencesStore.readSaveLocation(app))
+
+    private fun mediaCollectionFor(spec: SaveLocationSpec): Uri =
+        if (spec.useDocumentsCollection) {
+            MediaStore.Files.getContentUri("external")
+        } else {
+            MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        }
+
+    private fun legacyFolderFor(spec: SaveLocationSpec): File =
+        ProfilePreferencesStore.resolvePhysicalDirectory(app, spec.displayPath)
 
     suspend fun inspect(files: List<OfferedFile>): List<StoredFile> = withContext(Dispatchers.IO) {
         val sizes = files.mapTo(mutableSetOf()) { it.sizeBytes }
-        if (Build.VERSION.SDK_INT < 29) return@withContext legacyFolder.listFiles().orEmpty().filter { it.isFile }.map {
-            StoredFile(it.name, it.length(), if (it.length() in sizes) sha256(it::inputStream) else null)
+        val spec = activeSpec()
+        if (Build.VERSION.SDK_INT < 29) {
+            val dir = legacyFolderFor(spec)
+            return@withContext dir.listFiles().orEmpty().filter { it.isFile }.map {
+                StoredFile(it.name, it.length(), if (it.length() in sizes) sha256(it::inputStream) else null)
+            }
         }
-        val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        val collection = mediaCollectionFor(spec)
         val columns = arrayOf("_id", "_display_name", "_size")
+        val targetPaths = buildSet {
+            add(spec.mediaStoreRelativePath)
+            if (spec.mediaStoreRelativePath.equals("${Environment.DIRECTORY_DOWNLOADS}/HOPPIE/", ignoreCase = true)) {
+                add("${Environment.DIRECTORY_DOWNLOADS}/Hoppie/")
+            }
+        }.toList()
+        val where = targetPaths.joinToString(" OR ") { "relative_path=?" }
         buildList {
-            resolver.query(collection, columns, "relative_path=? AND is_pending=0", arrayOf(folder), null)?.use { rows ->
+            resolver.query(collection, columns, "($where) AND is_pending=0", targetPaths.toTypedArray(), null)?.use { rows ->
                 while (rows.moveToNext()) {
                     val uri = ContentUris.withAppendedId(collection, rows.getLong(0))
                     val size = rows.getLong(2)
@@ -64,14 +88,17 @@ internal class ReceivedPdfStore(private val app: Context) {
 
     suspend fun save(fileInfo: OfferedFile, name: String, canPublish: () -> Boolean, open: () -> InputStream): Uri = withContext(Dispatchers.IO) {
         require(TransferFrame.safeName(name))
+        val spec = activeSpec()
+        ProfilePreferencesStore.ensureSaveDirectoryExists(app, spec.displayPath)
         if (Build.VERSION.SDK_INT >= 29) {
+            val collection = mediaCollectionFor(spec)
             val values = ContentValues().apply {
                 put("_display_name", name)
                 put("mime_type", fileInfo.mimeType ?: "application/octet-stream")
-                put("relative_path", folder)
+                put("relative_path", spec.mediaStoreRelativePath)
                 put("is_pending", 1)
             }
-            val uri = checkNotNull(resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values))
+            val uri = checkNotNull(resolver.insert(collection, values))
             var published = false
             try {
                 checkNotNull(resolver.openOutputStream(uri)).use { copyExact(open, it, fileInfo.sizeBytes) }
@@ -85,15 +112,18 @@ internal class ReceivedPdfStore(private val app: Context) {
                 if (!published) resolver.delete(uri, null, null)
             }
         } else {
-            legacyFolder.mkdirs()
-            val file = File(legacyFolder, name)
+            val targetDir = legacyFolderFor(spec)
+            targetDir.mkdirs()
+            val file = File(targetDir, name)
             check(file.createNewFile()) // Reserve exclusively before writing.
             var verified = false
             try {
                 file.outputStream().use { copyExact(open, it, fileInfo.sizeBytes) }
                 check(sha256(file::inputStream) == fileInfo.sha256)
                 check(canPublish())
-                val uri = FileProvider.getUriForFile(app, "${app.packageName}.received", file)
+                val uri = runCatching {
+                    FileProvider.getUriForFile(app, "${app.packageName}.received", file)
+                }.getOrElse { Uri.fromFile(file) }
                 verified = true
                 uri
             } finally {

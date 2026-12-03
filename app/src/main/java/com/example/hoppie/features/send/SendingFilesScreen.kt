@@ -1,9 +1,11 @@
 package com.example.hoppie.features.send
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -14,16 +16,21 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.heading
@@ -35,7 +42,9 @@ import com.example.hoppie.R
 import com.example.hoppie.core.components.FileSummaryCard
 import com.example.hoppie.core.components.FileTransferBackground
 import com.example.hoppie.core.components.TransferHeader
+import com.example.hoppie.core.theme.HoppieBlue
 import com.example.hoppie.core.theme.HoppiePurple
+import com.example.hoppie.data.local.ProfilePreferencesStore
 import com.example.hoppie.data.nearby.Phase
 import com.example.hoppie.data.nearby.SessionState
 
@@ -80,6 +89,10 @@ internal fun SendingFilesScreen(state: SendUiState, session: SessionState, onSto
 
 @Composable
 private fun SharingStatus(session: SessionState, message: String?) {
+    val context = LocalContext.current
+    val localDeviceName = remember(context, session.generation) {
+        ProfilePreferencesStore.readDeviceName(context)
+    }
     val peer = session.peer?.name?.ifBlank { "nearby device" } ?: "nearby device"
     val heading = when (session.phase) {
         Phase.Starting -> "Starting nearby sharing"
@@ -98,7 +111,29 @@ private fun SharingStatus(session: SessionState, message: String?) {
         Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        Image(painterResource(R.drawable.send_mail), null, Modifier.size(210.dp))
+        Image(
+            painter = painterResource(R.drawable.hoppie_profile),
+            contentDescription = "Hoppie sender avatar",
+            modifier = Modifier.size(164.dp),
+            contentScale = ContentScale.Fit
+        )
+        Surface(
+            shape = CircleShape,
+            color = Color.White,
+            border = BorderStroke(1.dp, HoppieBlue)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(
+                    text = "Visible as $localDeviceName",
+                    style = MaterialTheme.typography.labelLarge,
+                    color = HoppiePurple
+                )
+            }
+        }
         Column(
             Modifier.semantics { liveRegion = LiveRegionMode.Polite },
             horizontalAlignment = Alignment.CenterHorizontally,
