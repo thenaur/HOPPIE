@@ -109,6 +109,7 @@ internal class SendViewModel(application: Application) : AndroidViewModel(applic
     }
 
     private var offeredGeneration: Long? = null
+    private var activeRecipientName: String? = null
 
     fun offerConnectedFiles(generation: Long, endpointId: String, recipientName: String, actionsFor: (List<SelectedFile>) -> OutgoingFilesActions) {
         val current = _state.value
@@ -128,6 +129,7 @@ internal class SendViewModel(application: Application) : AndroidViewModel(applic
     private suspend fun awaitReceiverDecision(endpointId: String, recipientName: String, actions: OutgoingFilesActions) {
         val files = _state.value.files
         val filesById = files.withIndex().associate { (index, file) -> index.toString() to file }
+        activeRecipientName = recipientName
         _state.update { it.copy(incomingConnection = null, waitingForReceiver = true, connectionNotice = null) }
         val decision = try {
             val manifest = filesById.map { (id, file) ->
@@ -166,14 +168,28 @@ internal class SendViewModel(application: Application) : AndroidViewModel(applic
         }
     }
 
-    fun stopWaitingForReceiver() {
+    fun stopWaitingForReceiver(
+        sessionNotice: HoppieNotice? = null,
+        endedByPeer: Boolean = false
+    ) {
         if (!_state.value.waitingForReceiver) return
         connectionJob?.cancel()
-        endFileOffer()
+        val preservedNotice = when {
+            _state.value.connectionNotice != null -> _state.value.connectionNotice
+            endedByPeer -> sessionNotice ?: HoppieNotice.FilesDeclined(activeRecipientName.orEmpty())
+            else -> sessionNotice
+        }
+        endFileOffer(preservedNotice)
     }
 
     private fun endFileOffer(notice: HoppieNotice? = null) {
-        _state.update { it.copy(waitingForReceiver = false, connectionNotice = notice) }
+        activeRecipientName = null
+        _state.update {
+            it.copy(
+                waitingForReceiver = false,
+                connectionNotice = notice ?: it.connectionNotice
+            )
+        }
     }
 
     private fun beginTransfer(

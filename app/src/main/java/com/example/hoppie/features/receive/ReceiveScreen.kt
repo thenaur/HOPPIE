@@ -1,5 +1,11 @@
 package com.example.hoppie.features.receive
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
@@ -209,12 +215,18 @@ internal fun ReceiveContent(
     FileTransferBackground {
         Column(Modifier.widthIn(max = 560.dp).fillMaxSize()) {
             TransferHeader(onBack, title = "Receive Files", modifier = Modifier.padding(top = 8.dp))
-            activeNotice?.let { notice ->
-                HoppieNotificationCard(
-                    notice = notice,
-                    onDismiss = onDismissNotice,
-                    modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
-                )
+            AnimatedVisibility(
+                visible = activeNotice != null,
+                enter = fadeIn(tween(180)) + expandVertically(tween(180)),
+                exit = fadeOut(tween(150)) + shrinkVertically(tween(150))
+            ) {
+                activeNotice?.let { notice ->
+                    HoppieNotificationCard(
+                        notice = notice,
+                        onDismiss = onDismissNotice,
+                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
+                    )
+                }
             }
             LazyColumn(
                 modifier = Modifier.weight(1f).fillMaxWidth(),

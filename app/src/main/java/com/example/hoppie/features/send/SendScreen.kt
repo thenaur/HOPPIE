@@ -1,6 +1,12 @@
 package com.example.hoppie.features.send
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -111,7 +117,7 @@ internal fun SendScreen(
         IncomingConnectionDialog(incoming, model::acceptIncomingConnection, model::declineIncomingConnection)
     }
 
-    val activeNotice = idleNotice ?: state.connectionNotice
+    val activeNotice = state.connectionNotice ?: idleNotice
 
     Surface(modifier = Modifier.fillMaxSize(), color = Color.White, contentColor = HoppiePurple) {
         FileTransferBackground {
@@ -124,12 +130,18 @@ internal fun SendScreen(
                     title = "Send Files",
                     modifier = Modifier.padding(top = 8.dp)
                 )
-                activeNotice?.let { notice ->
-                    HoppieNotificationCard(
-                        notice = notice,
-                        onDismiss = dismissAllNotices,
-                        modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
-                    )
+                AnimatedVisibility(
+                    visible = activeNotice != null,
+                    enter = fadeIn(tween(180)) + expandVertically(tween(180)),
+                    exit = fadeOut(tween(150)) + shrinkVertically(tween(150))
+                ) {
+                    activeNotice?.let { notice ->
+                        HoppieNotificationCard(
+                            notice = notice,
+                            onDismiss = dismissAllNotices,
+                            modifier = Modifier.padding(horizontal = 24.dp, vertical = 6.dp)
+                        )
+                    }
                 }
                 LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth(),

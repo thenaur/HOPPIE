@@ -1,3 +1,4 @@
+
 package com.example.hoppie
 
 import android.content.Intent
@@ -10,26 +11,56 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import com.example.hoppie.core.navigation.AppNavGraph
 import com.example.hoppie.core.navigation.AppReopenCoordinator
 import com.example.hoppie.core.navigation.LocalSuppressReopen
 import com.example.hoppie.core.theme.HOPPIETheme
+import com.example.hoppie.features.onboarding.OnboardingScreen
 
 class MainActivity : ComponentActivity() {
+
     private val reopenCoordinator: AppReopenCoordinator by viewModels()
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
         enableEdgeToEdge(
-            statusBarStyle = SystemBarStyle.light(Color.WHITE, Color.WHITE),
-            navigationBarStyle = SystemBarStyle.light(Color.WHITE, 0xFF302078.toInt())
+            statusBarStyle = SystemBarStyle.light(
+                Color.WHITE,
+                Color.WHITE
+            ),
+            navigationBarStyle = SystemBarStyle.light(
+                Color.WHITE,
+                0xFF302078.toInt()
+            )
         )
+
         setContent {
             HOPPIETheme {
                 CompositionLocalProvider(
-                    LocalSuppressReopen provides reopenCoordinator::setSuppressNextBackground
+                    LocalSuppressReopen provides
+                            reopenCoordinator::setSuppressNextBackground
                 ) {
-                    AppNavGraph(onSendVisibilityChanged = ::applySystemBars)
+
+                    var isLoading by rememberSaveable {
+                        mutableStateOf(true)
+                    }
+
+                    if (isLoading) {
+                        OnboardingScreen(
+                            onLoadingComplete = {
+                                isLoading = false
+                            }
+                        )
+                    } else {
+                        AppNavGraph(
+                            onSendVisibilityChanged = ::applySystemBars
+                        )
+                    }
                 }
             }
         }
@@ -38,7 +69,11 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        if (intent.action == Intent.ACTION_MAIN && intent.hasCategory(Intent.CATEGORY_LAUNCHER)) {
+
+        if (
+            intent.action == Intent.ACTION_MAIN &&
+            intent.hasCategory(Intent.CATEGORY_LAUNCHER)
+        ) {
             reopenCoordinator.onLauncherReentry()
         }
     }
@@ -55,12 +90,18 @@ class MainActivity : ComponentActivity() {
 
     override fun onStop() {
         super.onStop()
-        reopenCoordinator.onActivityStopped(isChangingConfigurations)
+        reopenCoordinator.onActivityStopped(
+            isChangingConfigurations
+        )
     }
 
     override fun onDestroy() {
         super.onDestroy()
-        reopenCoordinator.onTaskOrActivityClosing(isChangingConfigurations)
+
+        reopenCoordinator.onTaskOrActivityClosing(
+            isChangingConfigurations
+        )
+
         if (!isChangingConfigurations) {
             (application as HoppieApplication).nearby.apply {
                 stop()

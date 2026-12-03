@@ -11,7 +11,8 @@ internal enum class Screen(val route: String) {
     Transfers("transfers"),
     Profile("profile"),
     Send("send"),
-    Receive("receive")
+    Receive("receive"),
+    Notifications("notifications")
 }
 
 internal enum class MainDestination(

@@ -226,7 +226,7 @@ internal class NearbySession(
                 )
                 AcceptOutcome.Failed -> finish(
                     "Nearby could not accept the connection" + (status?.let { " (status $it)." } ?: "."),
-                    cardNotice = HoppieNotice.Info("Could not accept connection", "Please try connecting again.")
+                    cardNotice = HoppieNotice.ConnectionFailed()
                 )
             }
         }
@@ -239,7 +239,11 @@ internal class NearbySession(
 
         override fun failed(message: String) {
             if (!receive("failure")) return
-            val info = HoppieNotice.Info("Connection unavailable", message)
+            val info = if (current.role == NearbyRole.Discoverer && !message.contains("Play services", ignoreCase = true)) {
+                HoppieNotice.ConnectionFailed()
+            } else {
+                HoppieNotice.Info("Connection unavailable", message)
+            }
             finish(message, cardNotice = info)
         }
 
@@ -302,14 +306,7 @@ internal class NearbySession(
                         current.phase in connectedOrVerifyingPhases ->
                             HoppieNotice.ConnectionLost()
                         else ->
-                            HoppieNotice.Info(
-                                "Could not connect",
-                                if (current.transportMode == NearbyTransportMode.WifiDirect) {
-                                    "Please check Wi-Fi and try again."
-                                } else {
-                                    "Please check Wi-Fi and Bluetooth and try again."
-                                }
-                            )
+                            HoppieNotice.ConnectionFailed()
                     }
                     finish(error, cardNotice = notice)
                 }
