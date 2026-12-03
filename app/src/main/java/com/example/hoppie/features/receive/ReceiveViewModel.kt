@@ -41,7 +41,10 @@ internal interface IncomingFilesActions {
     suspend fun cancelTransfer(offer: IncomingFileOffer): Boolean
 }
 
-internal class ReceiveViewModel(private val record: (FileTransferState, String?) -> Unit = { _, _ -> }) : ViewModel() {
+internal class ReceiveViewModel(
+    private val shouldAutoSkipDuplicates: () -> Boolean = { false },
+    private val record: (FileTransferState, String?) -> Unit = { _, _ -> }
+) : ViewModel() {
     private val _state = MutableStateFlow(
         ReceiveUiState(DiscoveryStatus.Unavailable("Nearby device discovery is not available in this version."))
     )
@@ -100,9 +103,18 @@ internal class ReceiveViewModel(private val record: (FileTransferState, String?)
             }
             if (review.remaining.isEmpty()) {
                 receiveApproved(incoming.offer, protocol, review)
+            } else if (shouldAutoSkipDuplicates()) {
+                receiveApproved(incoming.offer, protocol, review.skipAll())
             } else {
                 _state.update {
-                    it.copy(incoming = incoming.copy(duplicateReview = review, reviewingDuplicates = true))
+                    it.copy(
+                        incoming = incoming.copy(
+                            busy = false,
+                            duplicateReview = review,
+                            reviewingDuplicates = true,
+                            error = null
+                        )
+                    )
                 }
             }
         }
@@ -152,7 +164,12 @@ internal class ReceiveViewModel(private val record: (FileTransferState, String?)
             } catch (_: Exception) {
                 if (_state.value.transfer == null) {
                     _state.update {
-                        it.copy(incoming = incoming.copy(error = "Could not prepare your files. Try again."))
+                        it.copy(
+                            incoming = (it.incoming ?: incoming).copy(
+                                busy = false,
+                                error = "Could not prepare your files. Try again."
+                            )
+                        )
                     }
                 } else {
                     updateTransfer { if (it.active) failedTransfer(it) else it }

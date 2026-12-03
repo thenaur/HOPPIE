@@ -51,7 +51,10 @@ private enum class ActiveProfileDialog {
 }
 
 @Composable
-internal fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
+internal fun ProfileScreen(
+    onOpenNotifications: (() -> Unit)? = null,
+    viewModel: ProfileViewModel = viewModel()
+) {
     val context = LocalContext.current
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     var activeDialog by rememberSaveable { mutableStateOf<ActiveProfileDialog?>(null) }
@@ -62,6 +65,13 @@ internal fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
 
     ProfileScreenContent(
         state = state,
+        onOpenNotifications = {
+            if (onOpenNotifications != null) {
+                onOpenNotifications()
+            } else {
+                Toast.makeText(context, "Notifications", Toast.LENGTH_SHORT).show()
+            }
+        },
         onEditDeviceName = { activeDialog = ActiveProfileDialog.EditDeviceName },
         onOpenSaveLocation = { activeDialog = ActiveProfileDialog.SaveLocation },
         onOpenStorage = {
@@ -89,11 +99,13 @@ internal fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
             onDismiss = { activeDialog = null },
             onSave = { updated ->
                 if (viewModel.updateSaveLocation(updated)) {
+                    viewModel.refreshStorage()
                     activeDialog = null
                 }
             },
             onResetDefault = {
                 viewModel.resetSaveLocation()
+                viewModel.refreshStorage()
                 Toast.makeText(context, "Save location reset to default", Toast.LENGTH_SHORT).show()
             }
         )
@@ -137,6 +149,7 @@ internal fun ProfileScreen(viewModel: ProfileViewModel = viewModel()) {
 @Composable
 internal fun ProfileScreenContent(
     state: ProfileUiState,
+    onOpenNotifications: () -> Unit = {},
     onEditDeviceName: () -> Unit,
     onOpenSaveLocation: () -> Unit,
     onOpenStorage: () -> Unit,
@@ -204,7 +217,7 @@ internal fun ProfileScreenContent(
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            ProfileHeader()
+            ProfileHeader(onOpenNotifications = onOpenNotifications)
             Spacer(Modifier.height(14.dp))
             ProfileIdentitySection(
                 deviceName = state.deviceName,

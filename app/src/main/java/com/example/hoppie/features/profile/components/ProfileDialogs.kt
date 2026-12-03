@@ -5,9 +5,11 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.provider.DocumentsContract
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +29,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Switch
@@ -55,6 +58,7 @@ import com.example.hoppie.core.theme.HoppieFileSize
 import com.example.hoppie.core.theme.HoppieLinkBlue
 import com.example.hoppie.core.theme.HoppiePurple
 import com.example.hoppie.data.local.ProfilePreferences
+import com.example.hoppie.data.local.ProfilePreferencesStore
 import com.example.hoppie.data.nearby.nearbyPermissions
 import com.example.hoppie.data.repository.ProfileStorageFormatter
 import com.example.hoppie.data.repository.StorageUsageBreakdown
@@ -131,8 +135,27 @@ internal fun SaveLocationDialog(
     onSave: (String) -> Unit,
     onResetDefault: () -> Unit
 ) {
+    val context = LocalContext.current
     var draftPath by rememberSaveable(currentPath) { mutableStateOf(currentPath) }
+    val resolved = remember(draftPath) { ProfilePreferencesStore.resolveSaveLocationSpec(draftPath) }
     val trimmed = draftPath.trim().trimEnd('/')
+
+    val folderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree()
+    ) { treeUri ->
+        if (treeUri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    treeUri,
+                    Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                )
+            }
+            val parsed = parseTreeUriToDisplayPath(treeUri)
+            if (parsed != null) {
+                draftPath = parsed
+            }
+        }
+    }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -144,7 +167,7 @@ internal fun SaveLocationDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Choose the folder path where HOPPIE saves received files.",
+                    text = "Received files are saved directly to this folder in your phone storage (File Manager).",
                     color = HoppieFileSize,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -161,6 +184,23 @@ internal fun SaveLocationDialog(
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
+                Text(
+                    text = "Storage path: ${resolved.mediaStoreRelativePath.trimEnd('/')}",
+                    color = HoppieFileSize,
+                    style = MaterialTheme.typography.bodySmall
+                )
+                OutlinedButton(
+                    onClick = { folderPicker.launch(null) },
+                    shape = RoundedCornerShape(12.dp),
+                    border = BorderStroke(1.dp, HoppieBlue),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(
+                        text = "Choose Folder from Phone Storage",
+                        color = HoppiePurple,
+                        style = MaterialTheme.typography.labelLarge
+                    )
+                }
                 TextButton(
                     onClick = {
                         draftPath = ProfilePreferences.DEFAULT_SAVE_LOCATION
@@ -177,7 +217,7 @@ internal fun SaveLocationDialog(
         },
         confirmButton = {
             TextButton(
-                onClick = { if (trimmed.isNotEmpty()) onSave(trimmed) },
+                onClick = { if (trimmed.isNotEmpty()) onSave(resolved.displayPath) },
                 enabled = trimmed.isNotEmpty()
             ) {
                 Text(
@@ -193,6 +233,13 @@ internal fun SaveLocationDialog(
             }
         }
     )
+}
+
+private fun parseTreeUriToDisplayPath(treeUri: Uri): String? {
+    val docId = runCatching { DocumentsContract.getTreeDocumentId(treeUri) }.getOrNull() ?: return null
+    val relative = docId.substringAfter(':', docId).trim('/')
+    if (relative.isEmpty()) return ProfilePreferences.DEFAULT_SAVE_LOCATION
+    return ProfilePreferencesStore.resolveSaveLocationSpec(relative).displayPath
 }
 
 @Composable
@@ -471,9 +518,9 @@ internal fun AboutHoppieDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
-                    painter = painterResource(R.drawable.hoppie_head),
+                    painter = painterResource(R.drawable.hoppie_profile),
                     contentDescription = null,
-                    modifier = Modifier.size(64.dp)
+                    modifier = Modifier.size(68.dp)
                 )
                 Spacer(Modifier.height(6.dp))
                 Text("HOPPIE", color = HoppiePurple, style = MaterialTheme.typography.titleLarge)

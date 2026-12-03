@@ -58,22 +58,48 @@ class ProfileRepository(
     suspend fun calculateStorageUsage(): StorageUsageBreakdown = withContext(Dispatchers.IO) {
         var totalBytes = 0L
         var fileCount = 0
+        val activeSpec = ProfilePreferencesStore.resolveSaveLocationSpec(preferences.value.saveLocation)
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val collection = MediaStore.Downloads.EXTERNAL_CONTENT_URI
-            val projection = arrayOf(MediaStore.Downloads.SIZE)
-            val selection =
-                "(${MediaStore.Downloads.RELATIVE_PATH}=? OR ${MediaStore.Downloads.RELATIVE_PATH}=?) AND ${MediaStore.Downloads.IS_PENDING}=0"
-            val args = arrayOf(
-                "${Environment.DIRECTORY_DOWNLOADS}/HOPPIE/",
-                "${Environment.DIRECTORY_DOWNLOADS}/Hoppie/"
-            )
+            val downloadPaths = buildSet {
+                add("${Environment.DIRECTORY_DOWNLOADS}/HOPPIE/")
+                add("${Environment.DIRECTORY_DOWNLOADS}/Hoppie/")
+                if (!activeSpec.useDocumentsCollection) {
+                    add(activeSpec.mediaStoreRelativePath)
+                }
+            }.toList()
+
+            val downloadsWhere = downloadPaths.joinToString(" OR ") { "${MediaStore.Downloads.RELATIVE_PATH}=?" }
             runCatching {
-                appContext.contentResolver.query(collection, projection, selection, args, null)?.use { cursor ->
+                appContext.contentResolver.query(
+                    MediaStore.Downloads.EXTERNAL_CONTENT_URI,
+                    arrayOf(MediaStore.Downloads.SIZE),
+                    "($downloadsWhere) AND ${MediaStore.Downloads.IS_PENDING}=0",
+                    downloadPaths.toTypedArray(),
+                    null
+                )?.use { cursor ->
                     val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Downloads.SIZE)
                     while (cursor.moveToNext()) {
                         totalBytes += cursor.getLong(sizeCol).coerceAtLeast(0L)
                         fileCount++
+                    }
+                }
+            }
+
+            if (activeSpec.useDocumentsCollection) {
+                runCatching {
+                    appContext.contentResolver.query(
+                        MediaStore.Files.getContentUri("external"),
+                        arrayOf(MediaStore.Files.FileColumns.SIZE),
+                        "${MediaStore.MediaColumns.RELATIVE_PATH}=? AND ${MediaStore.MediaColumns.IS_PENDING}=0",
+                        arrayOf(activeSpec.mediaStoreRelativePath),
+                        null
+                    )?.use { cursor ->
+                        val sizeCol = cursor.getColumnIndexOrThrow(MediaStore.Files.FileColumns.SIZE)
+                        while (cursor.moveToNext()) {
+                            totalBytes += cursor.getLong(sizeCol).coerceAtLeast(0L)
+                            fileCount++
+                        }
                     }
                 }
             }
@@ -82,7 +108,9 @@ class ProfileRepository(
         val candidateDirs = listOfNotNull(
             appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.let { File(it, "HOPPIE") },
             appContext.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS)?.let { File(it, "Hoppie") },
-            File(appContext.filesDir, "HOPPIE")
+            File(appContext.filesDir, "HOPPIE"),
+            ProfilePreferencesStore.resolvePhysicalDirectory(appContext, activeSpec.displayPath)
+                .takeIf { Build.VERSION.SDK_INT < Build.VERSION_CODES.Q || it.absolutePath.startsWith(appContext.filesDir.absolutePath) || it.absolutePath.contains("/Android/data/") }
         ).distinctBy { it.absolutePath }
 
         candidateDirs.forEach { dir ->

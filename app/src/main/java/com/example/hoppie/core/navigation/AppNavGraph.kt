@@ -35,6 +35,7 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.hoppie.HoppieApplication
 import com.example.hoppie.core.components.BottomNavBar
+import com.example.hoppie.data.local.ProfilePreferencesStore
 import com.example.hoppie.data.nearby.NearbyRole
 import com.example.hoppie.data.nearby.Phase
 import com.example.hoppie.features.home.HomeScreen
@@ -58,7 +59,10 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
     val reopenCoordinator: AppReopenCoordinator = viewModel()
     val sender: SendViewModel = viewModel()
     val receiver: ReceiveViewModel = viewModel {
-        ReceiveViewModel { transfer, peer -> CompletedTransferHistory(app).record(transfer, received = true, peerName = peer) }
+        ReceiveViewModel(
+            shouldAutoSkipDuplicates = { ProfilePreferencesStore.readAutoSkipDuplicates(app) },
+            record = { transfer, peer -> CompletedTransferHistory(app).record(transfer, received = true, peerName = peer) }
+        )
     }
     var ongoingFocusKey by remember { mutableIntStateOf(0) }
     LaunchedEffect(link) {
