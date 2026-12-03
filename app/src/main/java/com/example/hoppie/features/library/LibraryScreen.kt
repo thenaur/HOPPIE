@@ -57,6 +57,8 @@ private val LibraryScreenBackground = Color(0xFFF6F8FC)
 @Composable
 internal fun LibraryScreen(
     onRedistributeFile: FileRedistributionHook? = null,
+    unreadNotificationsCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
     viewModel: LibraryViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -68,6 +70,8 @@ internal fun LibraryScreen(
 
     LibraryScreenContent(
         state = state,
+        unreadNotificationsCount = unreadNotificationsCount,
+        onOpenNotifications = onOpenNotifications,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onSelectCategory = viewModel::onSelectCategory,
         onSelectSort = viewModel::onSelectSort,
@@ -120,6 +124,8 @@ internal fun LibraryScreen(
 @Composable
 internal fun LibraryScreenContent(
     state: LibraryUiState,
+    unreadNotificationsCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
     onSearchQueryChange: (String) -> Unit,
     onSelectCategory: (LibraryCategoryFilter) -> Unit,
     onSelectSort: (LibrarySortOption) -> Unit,
@@ -142,7 +148,10 @@ internal fun LibraryScreenContent(
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 16.dp, vertical = 6.dp)
         ) {
-            LibraryBrandHeader()
+            LibraryBrandHeader(
+                unreadNotificationsCount = unreadNotificationsCount,
+                onOpenNotifications = onOpenNotifications
+            )
             Spacer(Modifier.height(10.dp))
             LibraryTitleSection()
             Spacer(Modifier.height(14.dp))

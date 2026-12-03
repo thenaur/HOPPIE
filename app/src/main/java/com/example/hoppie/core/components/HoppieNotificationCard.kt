@@ -56,6 +56,12 @@ internal sealed interface HoppieNotice {
         override val message: String get() = "Connection Lost. $detail"
     }
 
+    data class ConnectionFailed(
+        val detail: String = "Tap rescan when ready to send again."
+    ) : HoppieNotice {
+        override val message: String get() = "Connection failed. $detail"
+    }
+
     data class Info(val title: String, val detail: String? = null) : HoppieNotice {
         override val message: String get() = if (detail.isNullOrBlank()) title else "$title. $detail"
     }
@@ -71,6 +77,7 @@ internal fun HoppieNotificationCard(
         is HoppieNotice.ConnectionDeclined -> "hoppie_notice_connection_declined"
         is HoppieNotice.FilesDeclined -> "hoppie_notice_files_declined"
         is HoppieNotice.ConnectionLost -> "hoppie_notice_connection_lost"
+        is HoppieNotice.ConnectionFailed -> "hoppie_notice_connection_failed"
         is HoppieNotice.Info -> "hoppie_notice_info"
     }
     Surface(
@@ -97,6 +104,11 @@ internal fun HoppieNotificationCard(
                     supporting = "has declined request to connect"
                 )
                 is HoppieNotice.ConnectionLost -> ConnectionLostNoticeContent(
+                    title = "Connection Lost",
+                    supporting = notice.detail
+                )
+                is HoppieNotice.ConnectionFailed -> ConnectionLostNoticeContent(
+                    title = "Connection failed",
                     supporting = notice.detail
                 )
                 is HoppieNotice.Info -> HorizontalInfoNoticeContent(
@@ -157,7 +169,10 @@ private fun CenteredInfoNoticeContent(
 }
 
 @Composable
-private fun ConnectionLostNoticeContent(supporting: String) {
+private fun ConnectionLostNoticeContent(
+    title: String = "Connection Lost",
+    supporting: String
+) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -176,7 +191,7 @@ private fun ConnectionLostNoticeContent(supporting: String) {
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
             Text(
-                text = "Connection Lost",
+                text = title,
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
                 color = HoppiePurple
             )

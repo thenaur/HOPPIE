@@ -52,7 +52,8 @@ private enum class ActiveProfileDialog {
 
 @Composable
 internal fun ProfileScreen(
-    onOpenNotifications: (() -> Unit)? = null,
+    unreadNotificationsCount: Int = 0,
+    onOpenNotifications: () -> Unit = {},
     viewModel: ProfileViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -65,13 +66,8 @@ internal fun ProfileScreen(
 
     ProfileScreenContent(
         state = state,
-        onOpenNotifications = {
-            if (onOpenNotifications != null) {
-                onOpenNotifications()
-            } else {
-                Toast.makeText(context, "Notifications", Toast.LENGTH_SHORT).show()
-            }
-        },
+        unreadNotificationsCount = unreadNotificationsCount,
+        onOpenNotifications = onOpenNotifications,
         onEditDeviceName = { activeDialog = ActiveProfileDialog.EditDeviceName },
         onOpenSaveLocation = { activeDialog = ActiveProfileDialog.SaveLocation },
         onOpenStorage = {
@@ -149,6 +145,7 @@ internal fun ProfileScreen(
 @Composable
 internal fun ProfileScreenContent(
     state: ProfileUiState,
+    unreadNotificationsCount: Int = 0,
     onOpenNotifications: () -> Unit = {},
     onEditDeviceName: () -> Unit,
     onOpenSaveLocation: () -> Unit,
@@ -217,7 +214,10 @@ internal fun ProfileScreenContent(
                 .padding(horizontal = 16.dp, vertical = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            ProfileHeader(onOpenNotifications = onOpenNotifications)
+            ProfileHeader(
+                unreadNotificationsCount = unreadNotificationsCount,
+                onOpenNotifications = onOpenNotifications
+            )
             Spacer(Modifier.height(14.dp))
             ProfileIdentitySection(
                 deviceName = state.deviceName,

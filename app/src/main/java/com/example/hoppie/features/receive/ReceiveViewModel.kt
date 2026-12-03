@@ -83,7 +83,7 @@ internal class ReceiveViewModel(
             updateTransfer { it.copy(status = TransferStatus.Failed, cancelling = false, message = message) }
         } else if (transfer == null) {
             val card = when (message) {
-                "Disconnected.", "Connection lost." -> HoppieNotice.ConnectionLost()
+                "Disconnected.", "Connection lost.", "The file offer ended." -> HoppieNotice.ConnectionLost()
                 else -> HoppieNotice.Info("File offer ended", message)
             }
             clearOffer(message, card)
