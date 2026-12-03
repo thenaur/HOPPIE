@@ -71,7 +71,13 @@ internal fun SendingFilesScreen(state: SendUiState, session: SessionState, onSto
                     )
                 }
                 items(state.files, key = { it.uri.toString() }) { file ->
-                    FileSummaryCard(file.name, file.category, formatFileSize(file.sizeBytes))
+                    FileSummaryCard(
+                        name = file.name,
+                        category = file.category,
+                        size = formatFileSize(file.sizeBytes),
+                        uri = file.uri,
+                        mimeType = file.mimeType
+                    )
                 }
             }
             Button(

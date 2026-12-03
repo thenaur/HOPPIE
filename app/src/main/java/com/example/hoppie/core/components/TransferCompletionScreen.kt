@@ -1,9 +1,6 @@
 package com.example.hoppie.core.components
 
-import android.graphics.Bitmap
 import android.net.Uri
-import android.os.Build
-import android.util.Size
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -15,23 +12,16 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.produceState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.heading
@@ -48,8 +38,6 @@ import com.example.hoppie.features.send.TransferActionButton
 import com.example.hoppie.features.send.TransferFile
 import com.example.hoppie.features.send.TransferStatus
 import com.example.hoppie.features.send.formatFileSize
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
 @Composable
 internal fun TransferCompletionScreen(
@@ -147,7 +135,14 @@ private fun CompletionFileRow(item: TransferFile, onOpenReceived: ((Uri, String?
         Modifier.fillMaxWidth().then(action).heightIn(min = 64.dp).padding(12.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        FileThumbnail(file.category, if (onOpenReceived == null) file.uri else saved)
+        FileThumbnail(
+            category = file.category,
+            fileName = file.name,
+            uri = if (onOpenReceived == null) file.uri else saved,
+            mimeType = file.mimeType,
+            size = 44.dp,
+            cornerRadius = 10.dp
+        )
         Column(Modifier.weight(1f)) {
             Text(item.originalName, color = HoppiePurple, style = MaterialTheme.typography.titleSmall,
                 maxLines = 2, overflow = TextOverflow.Ellipsis)
@@ -160,21 +155,4 @@ private fun CompletionFileRow(item: TransferFile, onOpenReceived: ((Uri, String?
         }
         if (saved != null && onOpenReceived != null) Text("Open", color = HoppieLinkBlue, style = MaterialTheme.typography.labelLarge)
     }
-}
-
-@Composable
-private fun FileThumbnail(category: FileCategory, uri: Uri?) {
-    val context = LocalContext.current
-    val thumbnail by produceState<Bitmap?>(null, uri, category) {
-        value = if (uri != null && category == FileCategory.Image && Build.VERSION.SDK_INT >= 29) {
-            withContext(Dispatchers.IO) {
-                try { context.contentResolver.loadThumbnail(uri, Size(120, 120), null) }
-                catch (_: java.io.IOException) { null }
-                catch (_: RuntimeException) { null }
-            }
-        } else null
-    }
-    val bitmap = thumbnail
-    if (bitmap == null) Image(painterResource(category.icon), null, Modifier.size(42.dp))
-    else Image(bitmap.asImageBitmap(), null, Modifier.size(42.dp).clip(RoundedCornerShape(8.dp)), contentScale = ContentScale.Crop)
 }

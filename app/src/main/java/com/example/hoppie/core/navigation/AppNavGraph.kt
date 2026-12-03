@@ -271,7 +271,9 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
                             }
                             navController.navigate(Screen.Receive.route) { launchSingleTop = true }
                         },
-                        onSeeAll = { selectMain(MainDestination.Library) }
+                        onSeeAll = { selectMain(MainDestination.Library) },
+                        unreadNotificationsCount = unreadNotificationsCount,
+                        onOpenNotifications = ::openNotifications
                     )
                 }
             }

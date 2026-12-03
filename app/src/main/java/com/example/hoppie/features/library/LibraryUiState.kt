@@ -1,16 +1,47 @@
 package com.example.hoppie.features.library
 
+import androidx.annotation.DrawableRes
+import com.example.hoppie.R
+import com.example.hoppie.core.components.FileCategory
 import com.example.hoppie.core.utils.FilePreviewResult
 import com.example.hoppie.core.utils.StorageFormatter
 import com.example.hoppie.data.local.entities.ReceivedFileEntity
 import com.example.hoppie.data.repository.FileIntegrityResult
 import com.example.hoppie.data.repository.LibrarySortOption
 
-enum class LibraryCategoryFilter(val label: String, val categoryKey: String?) {
-    All("All", null),
-    Documents("Documents", StorageFormatter.CATEGORY_DOCUMENTS),
-    Images("Images", StorageFormatter.CATEGORY_IMAGES),
-    Code("Code", StorageFormatter.CATEGORY_CODE)
+enum class LibraryCategoryFilter(
+    val label: String,
+    @field:DrawableRes val iconRes: Int? = null
+) {
+    All("All"),
+    Documents("Documents", R.drawable.doc_icon),
+    Presentations("Presentations", R.drawable.ppt_icon),
+    Pdf("PDF", R.drawable.pdf_icon),
+    Images("Images", R.drawable.images_icon),
+    Programming("Programming", R.drawable.programming_icon);
+
+    fun matches(file: ReceivedFileEntity): Boolean {
+        if (this == All) return true
+        val detected = FileCategory.from(file.fileName)
+        return when (this) {
+            All -> true
+            Documents -> detected == FileCategory.Document
+            Presentations -> detected == FileCategory.Presentation
+            Pdf -> detected == FileCategory.Pdf
+            Images -> detected == FileCategory.Image || file.category == StorageFormatter.CATEGORY_IMAGES
+            Programming -> detected == FileCategory.Code || file.category == StorageFormatter.CATEGORY_CODE
+        }
+    }
+
+    companion object {
+        val cardCategories: List<LibraryCategoryFilter> = listOf(
+            Documents,
+            Presentations,
+            Pdf,
+            Images,
+            Programming
+        )
+    }
 }
 
 enum class LibraryViewMode {
@@ -27,6 +58,7 @@ data class LibraryPreviewState(
 
 data class LibraryUiState(
     val files: List<ReceivedFileEntity> = emptyList(),
+    val categoryCounts: Map<LibraryCategoryFilter, Int> = emptyMap(),
     val searchQuery: String = "",
     val selectedCategory: LibraryCategoryFilter = LibraryCategoryFilter.All,
     val sortOption: LibrarySortOption = LibrarySortOption.Newest,
@@ -39,16 +71,13 @@ data class LibraryUiState(
     val deleteTarget: ReceivedFileEntity? = null
 )
 
-/**
- * Sample items for Compose @Preview rendering only (not inserted into production repositories).
- */
 internal val sampleLibraryPreviewFiles = listOf(
     ReceivedFileEntity(
         id = 1L,
-        fileName = "Lecture_Week9.pdf",
-        fileSizeBytes = 15L * 1024L * 1024L,
+        fileName = "Lecture10.pdf",
+        fileSizeBytes = 12_800_000L,
         senderName = "Athena",
-        filePath = "Downloads/Hoppie/Lecture_Week9.pdf",
+        filePath = "Downloads/Hoppie/Lecture10.pdf",
         category = StorageFormatter.CATEGORY_DOCUMENTS,
         sha256Hash = "a8f5f167f44f4964e6c998dee827110c4b1e3a81e2c52b97e29a8f10d4b7c219",
         receivedTimestamp = 1_764_120_000_000L,
@@ -56,10 +85,10 @@ internal val sampleLibraryPreviewFiles = listOf(
     ),
     ReceivedFileEntity(
         id = 2L,
-        fileName = "Activity2.pptx",
-        fileSizeBytes = 10L * 1024L * 1024L,
+        fileName = "Lecture10.docx",
+        fileSizeBytes = 12_800_000L,
         senderName = "Haidie",
-        filePath = "Downloads/Hoppie/Activity2.pptx",
+        filePath = "Downloads/Hoppie/Lecture10.docx",
         category = StorageFormatter.CATEGORY_DOCUMENTS,
         sha256Hash = "9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08",
         receivedTimestamp = 1_764_110_000_000L,

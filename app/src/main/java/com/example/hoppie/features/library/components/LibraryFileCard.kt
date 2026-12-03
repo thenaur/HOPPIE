@@ -36,6 +36,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.hoppie.R
+import com.example.hoppie.core.components.FileCategory
+import com.example.hoppie.core.components.FileThumbnail
 import com.example.hoppie.core.theme.HoppieFileSize
 import com.example.hoppie.core.theme.HoppiePurple
 import com.example.hoppie.core.utils.StorageFormatter
@@ -202,28 +204,38 @@ internal fun LibraryFileGridCard(
 @Composable
 private fun LibraryFileBadge(file: ReceivedFileEntity) {
     val style = fileBadgeStyle(file)
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .clip(RoundedCornerShape(14.dp))
-            .background(style.background, RoundedCornerShape(14.dp)),
-        contentAlignment = Alignment.Center
-    ) {
-        Image(
-            painter = painterResource(style.iconRes),
-            contentDescription = null,
-            modifier = Modifier.size(26.dp)
-        )
-        if (style.isPdfBadge) {
-            Text(
-                text = "PDF",
-                color = Color.White,
-                fontSize = 6.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier.padding(top = 6.dp)
-            )
+    FileThumbnail(
+        category = FileCategory.from(file.fileName),
+        fileName = file.fileName,
+        filePathOrUri = file.filePath,
+        sha256 = file.sha256Hash,
+        size = 48.dp,
+        cornerRadius = 14.dp,
+        fallback = {
+            Box(
+                modifier = Modifier
+                    .size(48.dp)
+                    .clip(RoundedCornerShape(14.dp))
+                    .background(style.background, RoundedCornerShape(14.dp)),
+                contentAlignment = Alignment.Center
+            ) {
+                Image(
+                    painter = painterResource(style.iconRes),
+                    contentDescription = null,
+                    modifier = Modifier.size(26.dp)
+                )
+                if (style.isPdfBadge) {
+                    Text(
+                        text = "PDF",
+                        color = Color.White,
+                        fontSize = 6.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 6.dp)
+                    )
+                }
+            }
         }
-    }
+    )
 }
 
 @Composable

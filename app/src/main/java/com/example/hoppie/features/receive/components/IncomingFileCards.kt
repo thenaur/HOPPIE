@@ -61,5 +61,12 @@ internal fun SenderInfoCard(offer: IncomingFileOffer) {
 
 @Composable
 internal fun IncomingFileItem(file: OfferedFile, stacked: Boolean = false) {
-    FileSummaryCard(file.name, FileCategory.from(file.name, file.mimeType), formatFileSize(file.sizeBytes), stacked)
+    FileSummaryCard(
+        name = file.name,
+        category = FileCategory.from(file.name, file.mimeType),
+        size = formatFileSize(file.sizeBytes),
+        stacked = stacked,
+        mimeType = file.mimeType,
+        sha256 = file.sha256
+    )
 }
