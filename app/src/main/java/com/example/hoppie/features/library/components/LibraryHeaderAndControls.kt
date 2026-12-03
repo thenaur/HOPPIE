@@ -34,64 +34,32 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.hoppie.R
+import com.example.hoppie.core.components.smallIconPainter
 import com.example.hoppie.core.theme.HoppieBlue
 import com.example.hoppie.core.theme.HoppieFileSize
 import com.example.hoppie.core.theme.HoppieLinkBlue
 import com.example.hoppie.core.theme.HoppiePurple
-import com.example.hoppie.core.theme.HoppieWordmark
 import com.example.hoppie.data.repository.LibrarySortOption
 import com.example.hoppie.features.library.LibraryCategoryFilter
 import com.example.hoppie.features.library.LibraryViewMode
-import com.example.hoppie.features.notifications.components.NotificationBellButton
 
 private val ControlBorder = Color(0xFFDCE4F2)
 private val CategoryCardShape = RoundedCornerShape(20.dp)
 private val CategoryCardBorder = Color(0xFFE7EDF7)
 private val CategoryActiveFill = Color(0xFFEEF5FF)
-
-@Composable
-internal fun LibraryBrandHeader(
-    unreadNotificationsCount: Int = 0,
-    onOpenNotifications: () -> Unit = {},
-    modifier: Modifier = Modifier
-) {
-    Row(
-        modifier = modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Row(
-            modifier = Modifier.weight(1f),
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Image(
-                painter = painterResource(R.drawable.hoppie_head),
-                contentDescription = null,
-                modifier = Modifier.size(54.dp)
-            )
-            Text(
-                text = "HOPPIE",
-                color = HoppiePurple,
-                style = HoppieWordmark,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-        }
-        NotificationBellButton(
-            unreadCount = unreadNotificationsCount,
-            onClick = onOpenNotifications
-        )
-    }
-}
 
 @Composable
 internal fun LibraryTitleSection(modifier: Modifier = Modifier) {
@@ -174,56 +142,85 @@ internal fun LibraryCategoryCardsGrid(
     onSelect: (LibraryCategoryFilter) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    val topRow = listOf(
-        LibraryCategoryFilter.Documents,
-        LibraryCategoryFilter.Presentations,
-        LibraryCategoryFilter.Pdf
-    )
-    val bottomRow = listOf(
-        LibraryCategoryFilter.Images,
-        LibraryCategoryFilter.Programming
-    )
-
+    val categories = LibraryCategoryFilter.cardCategories
+    val textMeasurer = rememberTextMeasurer(cacheSize = 32)
+    val typography = MaterialTheme.typography
+    val baseLabelStyle = remember(typography.labelLarge) {
+        typography.labelLarge.copy(lineHeight = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+    val countStyle = remember(typography.bodySmall) {
+        typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp)
+    }
+    val countLabels = remember(categoryCounts) {
+        categories.map { categoryCountLabel(categoryCounts[it] ?: 0) }.distinct()
+    }
     BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
-        val spacing = 12.dp
-        val cardWidth = ((maxWidth - spacing * 2) / 3f).coerceAtLeast(88.dp)
+        val spacing = 8.dp
+        val horizontalPadding = 4.dp
+        val density = LocalDensity.current
+        val cardWidth = with(density) {
+            ((constraints.maxWidth - 2 * spacing.roundToPx()) / 3).coerceAtLeast(1).toDp()
+        }
+        val textWidth = with(density) {
+            (cardWidth.roundToPx() - 2 * horizontalPadding.roundToPx()).coerceAtLeast(1)
+        }
+        val labelStyle = remember(textMeasurer, baseLabelStyle, textWidth) {
+            (26 downTo 16).asSequence()
+                .map { baseLabelStyle.copy(fontSize = (it / 2f).sp) }
+                .firstOrNull { style ->
+                    categories.all { category ->
+                        textMeasurer.measure(category.label, style, softWrap = false).size.width <= textWidth
+                    }
+                } ?: baseLabelStyle.copy(fontSize = 8.sp)
+        }
+        val textConstraints = Constraints(maxWidth = textWidth)
+        val labelHeight = remember(textMeasurer, labelStyle, textConstraints, density) {
+            with(density) {
+                categories.maxOf {
+                    textMeasurer.measure(it.label, labelStyle, constraints = textConstraints).size.height
+                }.toDp()
+            }
+        }
+        val countHeight = remember(textMeasurer, countLabels, countStyle, textConstraints, density) {
+            with(density) {
+                countLabels.maxOf {
+                    textMeasurer.measure(it, countStyle, constraints = textConstraints).size.height
+                }.toDp()
+            }
+        }
+        val cardHeight = maxOf(114.dp, 72.dp + labelHeight + countHeight)
 
         Column(
             modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-            horizontalAlignment = Alignment.CenterHorizontally
+            verticalArrangement = Arrangement.spacedBy(spacing)
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally)
-            ) {
-                topRow.forEach { category ->
-                    LibraryCategoryCard(
-                        category = category,
-                        count = categoryCounts[category] ?: 0,
-                        isSelected = selected == category,
-                        width = cardWidth,
-                        onClick = { onSelect(category) }
-                    )
-                }
-            }
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally)
-            ) {
-                bottomRow.forEach { category ->
-                    LibraryCategoryCard(
-                        category = category,
-                        count = categoryCounts[category] ?: 0,
-                        isSelected = selected == category,
-                        width = cardWidth,
-                        onClick = { onSelect(category) }
-                    )
+            categories.chunked(3).forEach { row ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(spacing, Alignment.CenterHorizontally)
+                ) {
+                    row.forEach { category ->
+                        LibraryCategoryCard(
+                            category = category,
+                            count = categoryCounts[category] ?: 0,
+                            isSelected = selected == category,
+                            width = cardWidth,
+                            height = cardHeight,
+                            horizontalPadding = horizontalPadding,
+                            labelStyle = labelStyle,
+                            labelHeight = labelHeight,
+                            countStyle = countStyle,
+                            countHeight = countHeight,
+                            onClick = { onSelect(category) }
+                        )
+                    }
                 }
             }
         }
     }
 }
+
+private fun categoryCountLabel(count: Int): String = if (count == 1) "1 file" else "$count files"
 
 @Composable
 private fun LibraryCategoryCard(
@@ -231,13 +228,18 @@ private fun LibraryCategoryCard(
     count: Int,
     isSelected: Boolean,
     width: Dp,
+    height: Dp,
+    horizontalPadding: Dp,
+    labelStyle: TextStyle,
+    labelHeight: Dp,
+    countStyle: TextStyle,
+    countHeight: Dp,
     onClick: () -> Unit
 ) {
-    val countLabel = if (count == 1) "1 file" else "$count files"
     Column(
         modifier = Modifier
             .width(width)
-            .height(114.dp)
+            .height(height)
             .shadow(
                 elevation = if (isSelected) 6.dp else 4.dp,
                 shape = CategoryCardShape,
@@ -252,39 +254,36 @@ private fun LibraryCategoryCard(
                 shape = CategoryCardShape
             )
             .clickable(role = Role.Tab, onClick = onClick)
-            .padding(horizontal = 8.dp, vertical = 12.dp),
+            .padding(horizontal = horizontalPadding, vertical = 12.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center
     ) {
         category.iconRes?.let { iconRes ->
             Image(
-                painter = painterResource(iconRes),
+                painter = smallIconPainter(iconRes),
                 contentDescription = null,
                 modifier = Modifier.size(38.dp),
                 contentScale = ContentScale.Fit
             )
         }
         Spacer(Modifier.height(8.dp))
-        Text(
-            text = category.label,
-            color = HoppiePurple,
-            style = MaterialTheme.typography.labelLarge.copy(
-                fontSize = 13.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.SemiBold
-            ),
-            textAlign = TextAlign.Center,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
+        Box(Modifier.fillMaxWidth().height(labelHeight), contentAlignment = Alignment.Center) {
+            Text(
+                text = category.label,
+                color = HoppiePurple,
+                style = labelStyle,
+                textAlign = TextAlign.Center
+            )
+        }
         Spacer(Modifier.height(2.dp))
-        Text(
-            text = countLabel,
-            color = HoppieFileSize,
-            style = MaterialTheme.typography.bodySmall.copy(fontSize = 11.sp, lineHeight = 14.sp),
-            textAlign = TextAlign.Center,
-            maxLines = 1
-        )
+        Box(Modifier.fillMaxWidth().height(countHeight), contentAlignment = Alignment.TopCenter) {
+            Text(
+                text = categoryCountLabel(count),
+                color = HoppieFileSize,
+                style = countStyle,
+                textAlign = TextAlign.Center
+            )
+        }
     }
 }
 

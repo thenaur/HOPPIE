@@ -8,19 +8,17 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.core.tween
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -29,14 +27,19 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.layout.SubcomposeLayout
+import androidx.compose.ui.layout.onPlaced
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -46,13 +49,16 @@ import com.example.hoppie.HoppieApplication
 import com.example.hoppie.core.components.BottomNavBar
 import com.example.hoppie.core.components.HoppieNotice
 import com.example.hoppie.core.utils.FilePreviewHelper
+import com.example.hoppie.core.theme.HoppieScreenBackground
 import com.example.hoppie.data.local.HoppieNotificationStore
 import com.example.hoppie.data.local.NotificationCategory
 import com.example.hoppie.data.local.ProfilePreferencesStore
 import com.example.hoppie.data.nearby.NearbyRole
 import com.example.hoppie.data.nearby.Phase
 import com.example.hoppie.data.repository.FileRedistributionHook
+import com.example.hoppie.di.LibraryContainer
 import com.example.hoppie.features.home.HomeScreen
+import com.example.hoppie.features.home.components.HomeHeader
 import com.example.hoppie.features.library.LibraryScreen
 import com.example.hoppie.features.notifications.NotificationsScreen
 import com.example.hoppie.features.profile.ProfileScreen
@@ -64,7 +70,10 @@ import com.example.hoppie.features.send.SendViewModel
 import com.example.hoppie.features.send.TransferStatus
 import com.example.hoppie.features.send.isPayloadTransferActive
 import com.example.hoppie.features.transfers.CompletedTransferHistory
-import com.example.hoppie.features.transfers.TransfersScreen
+import com.example.hoppie.features.transfers.TransfersContent
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.map
 
 @Composable
 fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
@@ -90,17 +99,25 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
         }
     }
     val notificationStore = remember(app) { HoppieNotificationStore.getInstance(app) }
-    val notificationRecords by notificationStore.notifications.collectAsStateWithLifecycle()
-    val unreadNotificationsCount = notificationRecords.count { !it.isRead }
+    val initialUnreadCount = remember(notificationStore) {
+        notificationStore.notifications.value.count { !it.isRead }
+    }
+    val unreadNotificationsCount = remember(notificationStore) {
+        notificationStore.notifications.map { records -> records.count { !it.isRead } }.distinctUntilChanged()
+    }.collectAsStateWithLifecycle(initialValue = initialUnreadCount)
     val nearby = app.nearby
     val link by app.transport.link.collectAsStateWithLifecycle()
     val reopenCoordinator: AppReopenCoordinator = viewModel()
     val sender: SendViewModel = viewModel()
+    val completedHistory = remember(app) { CompletedTransferHistory(app) }
+    val completedTransfers by remember(completedHistory) {
+        completedHistory.observe()
+    }.collectAsStateWithLifecycle(initialValue = null)
     val receiver: ReceiveViewModel = viewModel {
         ReceiveViewModel(
             shouldAutoSkipDuplicates = { ProfilePreferencesStore.readAutoSkipDuplicates(app) },
             record = { transfer, peer ->
-                CompletedTransferHistory(app).record(transfer, received = true, peerName = peer)
+                completedHistory.record(transfer, received = true, peerName = peer)
                 recordTransferNotification(notificationStore, transfer, received = true, peerName = peer)
             }
         )
@@ -127,10 +144,26 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
     val sendingState by sender.state.collectAsStateWithLifecycle()
     val receivingState by receiver.state.collectAsStateWithLifecycle()
     val backStackEntry by navController.currentBackStackEntryAsState()
+    var drawnEntry by remember { mutableStateOf<NavBackStackEntry?>(null) }
     val currentRoute = backStackEntry?.destination?.route ?: Screen.Home.route
     val isSend = currentRoute == Screen.Send.route
     val senderSession = session.takeIf { isSend && it.role == NearbyRole.Advertiser }
     val selected = MainDestination.entries.firstOrNull { it.screen.route == currentRoute }
+    fun drawnMainDestination(): MainDestination? =
+        MainDestination.entries.firstOrNull { it.screen.route == drawnEntry?.destination?.route }
+    val libraryRepository = remember(app) { LibraryContainer.libraryRepository(app) }
+    val receivedFiles by remember(libraryRepository) {
+        libraryRepository.observeAllFiles()
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
+
+    LaunchedEffect(libraryRepository, receiver) {
+        libraryRepository.syncFromDeviceStorage()
+        receiver.state
+            .map { state -> state.transfer?.takeIf { !it.active && it.verifiedCount > 0 } }
+            .distinctUntilChanged()
+            .filterNotNull()
+            .collect { libraryRepository.syncFromDeviceStorage() }
+    }
 
     LaunchedEffect(isSend) { onSendVisibilityChanged(isSend) }
 
@@ -198,8 +231,8 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
         selectMain(MainDestination.Transfers, savePoppedState = false)
     }
 
-    fun openNotifications() {
-        navController.navigate(Screen.Notifications.route) { launchSingleTop = true }
+    val openNotifications: () -> Unit = remember(navController) {
+        { navController.navigate(Screen.Notifications.route) { launchSingleTop = true } }
     }
 
     val readyForNavigation = backStackEntry != null
@@ -244,46 +277,66 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
         }
     }
 
-    val colors = MaterialTheme.colorScheme
-    val transferRoutes = remember { setOf(Screen.Send.route, Screen.Receive.route, Screen.Notifications.route) }
-    val mainScreenInsets = WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
-    val transferScreenInsets = WindowInsets.systemBars.only(
+    val mainScreenInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+    val sideInsets = mainScreenInsets.only(WindowInsetsSides.Horizontal)
+    val density = LocalDensity.current
+    val topInset = with(density) { mainScreenInsets.getTop(this).toDp() }
+    val transferScreenInsets = WindowInsets.safeDrawing.only(
         WindowInsetsSides.Top + WindowInsetsSides.Bottom + WindowInsetsSides.Horizontal
     )
-    MainNavigationContainer(
-        modifier = Modifier.fillMaxSize().background(colors.background),
-        showBottomBar = selected != null,
-        bottomBar = {
-            selected?.let { BottomNavBar(it, ::selectMain) }
+    val mainHeader = remember(mainScreenInsets, unreadNotificationsCount, openNotifications) {
+        @Composable {
+            Box(
+                modifier = Modifier.fillMaxWidth().windowInsetsPadding(mainScreenInsets),
+                contentAlignment = Alignment.TopCenter
+            ) {
+                HomeHeader(
+                    unreadNotificationsCount = unreadNotificationsCount.value,
+                    onNotifications = openNotifications,
+                    modifier = Modifier.widthIn(max = 560.dp)
+                        .padding(start = 16.dp, top = 6.dp, end = 16.dp)
+                )
+            }
         }
-    ) { bottomBarHeight ->
-        val mainScreenModifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(mainScreenInsets)
-            .padding(bottom = bottomBarHeight)
-        val transferScreenModifier = Modifier
-            .fillMaxSize()
-            .windowInsetsPadding(transferScreenInsets)
+    }
+    MainNavigationContainer(
+        modifier = Modifier.fillMaxSize(),
+        showMainChrome = { drawnMainDestination() != null },
+        header = mainHeader,
+        bottomBar = {
+            BottomNavBar(drawnMainDestination() ?: MainDestination.Home, ::selectMain)
+        }
+    ) { headerHeight, bottomBarHeight ->
+        val mainScreenInsetsModifier = Modifier
+            .windowInsetsPadding(sideInsets)
+            .padding(top = headerHeight, bottom = bottomBarHeight)
+        val transferScreenInsetsModifier = Modifier.windowInsetsPadding(transferScreenInsets)
+
+        @Composable
+        fun destinationModifier(entry: NavBackStackEntry, contentInsets: Modifier): Modifier {
+            val isActive = backStackEntry?.id == entry.id
+            return Modifier
+                .fillMaxSize()
+                .onPlaced {
+                    if (isActive && navController.currentBackStackEntry?.id == entry.id) drawnEntry = entry
+                }
+                .drawWithContent {
+                    if (drawnEntry?.id == entry.id) drawContent()
+                }
+                .background(HoppieScreenBackground)
+                .then(contentInsets)
+        }
         NavHost(
             navController = navController,
             startDestination = Screen.Home.route,
             modifier = Modifier.fillMaxSize(),
-            enterTransition = {
-                if (targetState.destination.route in transferRoutes) fadeIn(tween(180))
-                else EnterTransition.None
-            },
-            exitTransition = {
-                if (initialState.destination.route in transferRoutes) fadeOut(tween(180))
-                else ExitTransition.None
-            },
+            enterTransition = { EnterTransition.None },
+            exitTransition = { ExitTransition.None },
             popEnterTransition = { EnterTransition.None },
-            popExitTransition = {
-                if (initialState.destination.route in transferRoutes) fadeOut(tween(180))
-                else ExitTransition.None
-            }
+            popExitTransition = { ExitTransition.None }
         ) {
-            composable(Screen.Home.route) {
-                Box(mainScreenModifier) {
+            composable(Screen.Home.route) { entry ->
+                Box(destinationModifier(entry, mainScreenInsetsModifier)) {
                     HomeScreen(
                         onSend = {
                             if (sender.state.value.transfer?.active == false) {
@@ -302,13 +355,13 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
                             navController.navigate(Screen.Receive.route) { launchSingleTop = true }
                         },
                         onSeeAll = { selectMain(MainDestination.Library) },
-                        unreadNotificationsCount = unreadNotificationsCount,
-                        onOpenNotifications = ::openNotifications
+                        sharedHeaderHeight = (headerHeight - topInset).coerceAtLeast(0.dp),
+                        receivedFiles = receivedFiles
                     )
                 }
             }
-            composable(Screen.Library.route) {
-                Box(mainScreenModifier) {
+            composable(Screen.Library.route) { entry ->
+                Box(destinationModifier(entry, mainScreenInsetsModifier)) {
                     LibraryScreen(
                         onRedistributeFile = FileRedistributionHook { file ->
                             val uri = FilePreviewHelper.resolveShareableUri(app, file.filePath)
@@ -329,20 +382,17 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
                                 sender.addFiles(listOf(uri))
                                 navController.navigate(Screen.Send.route) { launchSingleTop = true }
                             }
-                        },
-                        unreadNotificationsCount = unreadNotificationsCount,
-                        onOpenNotifications = ::openNotifications
+                        }
                     )
                 }
             }
-            composable(Screen.Transfers.route) {
-                Box(mainScreenModifier) {
-                    TransfersScreen(
+            composable(Screen.Transfers.route) { entry ->
+                Box(destinationModifier(entry, mainScreenInsetsModifier)) {
+                    TransfersContent(
+                        records = completedTransfers,
                         sending = sendingState.transfer,
                         receiving = receivingState.transfer,
-                        focusOngoingKey = ongoingFocusKey,
-                        unreadNotificationsCount = unreadNotificationsCount,
-                        onOpenNotifications = ::openNotifications
+                        focusOngoingKey = ongoingFocusKey
                     ) { received ->
                         val route = if (received) Screen.Receive.route else Screen.Send.route
                         navController.navigate(route) {
@@ -352,16 +402,13 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
                     }
                 }
             }
-            composable(Screen.Profile.route) {
-                Box(mainScreenModifier) {
-                    ProfileScreen(
-                        unreadNotificationsCount = unreadNotificationsCount,
-                        onOpenNotifications = ::openNotifications
-                    )
+            composable(Screen.Profile.route) { entry ->
+                Box(destinationModifier(entry, mainScreenInsetsModifier)) {
+                    ProfileScreen()
                 }
             }
-            composable(Screen.Notifications.route) {
-                Box(transferScreenModifier) {
+            composable(Screen.Notifications.route) { entry ->
+                Box(destinationModifier(entry, transferScreenInsetsModifier)) {
                     NotificationsScreen(onBack = { navController.popBackStack() })
                 }
             }
@@ -378,7 +425,7 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
                         sender.offerConnectedFiles(connected.generation, peer.id, peer.name, activeLink::sender)
                     }
                 }
-                Box(transferScreenModifier) {
+                Box(destinationModifier(entry, transferScreenInsetsModifier)) {
                     SendScreen(
                         session = senderSession,
                         onStopSharing = {
@@ -400,7 +447,7 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
             }
             composable(Screen.Receive.route) { entry ->
                 val startNearby = rememberNearbyStart(nearby, app.bluetooth) { navController.currentBackStackEntry == entry }
-                Box(transferScreenModifier) {
+                Box(destinationModifier(entry, transferScreenInsetsModifier)) {
                     ReceiveScreen(
                         model = receiver,
                         onTransferDone = ::returnHome,
@@ -424,27 +471,39 @@ fun AppNavGraph(onSendVisibilityChanged: (Boolean) -> Unit) {
 @Composable
 private fun MainNavigationContainer(
     modifier: Modifier = Modifier,
-    showBottomBar: Boolean,
+    showMainChrome: () -> Boolean,
+    header: @Composable () -> Unit,
     bottomBar: @Composable () -> Unit,
-    content: @Composable (bottomBarHeight: Dp) -> Unit
+    content: @Composable (headerHeight: Dp, bottomBarHeight: Dp) -> Unit
 ) {
     val density = LocalDensity.current
+    val chromeDrawing = Modifier.drawWithContent {
+        if (showMainChrome()) drawContent()
+    }
     SubcomposeLayout(modifier) { constraints ->
-        val barPlaceables = if (showBottomBar) {
-            subcompose("bottomBar", bottomBar).map {
-                it.measure(constraints.copy(minWidth = 0, minHeight = 0))
-            }
-        } else {
-            emptyList()
+        val headerPlaceables = subcompose("header") {
+            Box(chromeDrawing, propagateMinConstraints = true) { header() }
+        }.map {
+            it.measure(constraints.copy(minHeight = 0))
+        }
+        val headerHeightPx = headerPlaceables.maxOfOrNull { it.height } ?: 0
+        val headerHeightDp = with(density) { headerHeightPx.toDp() }
+        val barPlaceables = subcompose("bottomBar") {
+            Box(chromeDrawing, propagateMinConstraints = true) { bottomBar() }
+        }.map {
+            it.measure(constraints.copy(minWidth = 0, minHeight = 0))
         }
         val barHeightPx = barPlaceables.maxOfOrNull { it.height } ?: 0
         val barHeightDp = with(density) { barHeightPx.toDp() }
         val contentPlaceables = subcompose("content") {
-            content(barHeightDp)
+            content(headerHeightDp, barHeightDp)
         }.map { it.measure(constraints) }
         layout(constraints.maxWidth, constraints.maxHeight) {
             contentPlaceables.forEach { it.placeRelative(0, 0) }
-            barPlaceables.forEach { it.placeRelative(0, constraints.maxHeight - barHeightPx) }
+            if (showMainChrome()) {
+                headerPlaceables.forEach { it.placeRelative(0, 0) }
+                barPlaceables.forEach { it.placeRelative(0, constraints.maxHeight - barHeightPx) }
+            }
         }
     }
 }

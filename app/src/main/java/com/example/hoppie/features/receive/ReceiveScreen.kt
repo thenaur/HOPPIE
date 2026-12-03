@@ -19,7 +19,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
@@ -66,11 +65,13 @@ internal fun ReceiveScreen(
     val transfer = state.transfer
     val incoming = state.incoming
     var exitingCompletion by remember { mutableStateOf<Pair<FileTransferState, String>?>(null) }
-    var entered by rememberSaveable { mutableStateOf(false) }
+    var searchPending by remember { mutableStateOf(onScan != null) }
     LaunchedEffect(Unit) {
-        if (!entered) {
-            entered = true
-            if (incoming == null && transfer == null) onScan?.invoke()
+        if (incoming == null && transfer == null) onScan?.invoke()
+    }
+    LaunchedEffect(nearby?.generation, nearby?.phase, nearby?.notice, nearby?.bluetoothDisabled, nearby?.connectionCancelled) {
+        if (nearby != null && (nearby.phase != Phase.Idle || nearby.notice != null || nearby.bluetoothDisabled || nearby.connectionCancelled)) {
+            searchPending = false
         }
     }
     val sessionAction = when (nearby?.phase) {
@@ -126,7 +127,7 @@ internal fun ReceiveScreen(
         incoming != null -> IncomingFilesScreen(incoming, model::acceptFiles, model::declineFiles)
         else -> {
             val display = if (nearby == null) state else {
-                val discovery = receiverDiscoveryStatus(nearby)
+                val discovery = receiverDiscoveryStatus(nearby, searchPending)
                 val noticeCard = if (discovery == DiscoveryStatus.Cancelled) null
                 else nearby.cardNotice ?: state.cardNotice ?: nearby.notice?.let { HoppieNotice.Info(it) }
                 state.copy(
@@ -145,6 +146,7 @@ internal fun ReceiveScreen(
                 onRescan = onScan?.let { scan ->
                     {
                         dismissAllNotices()
+                        searchPending = true
                         scan()
                     }
                 },
@@ -163,9 +165,11 @@ internal fun ReceiveScreen(
     }
 }
 
-internal fun receiverDiscoveryStatus(nearby: SessionState): DiscoveryStatus = when {
+internal fun receiverDiscoveryStatus(nearby: SessionState, searchPending: Boolean = false): DiscoveryStatus = when {
     nearby.phase == Phase.Idle && nearby.bluetoothDisabled -> DiscoveryStatus.BluetoothDisabled
     nearby.phase == Phase.Idle && nearby.connectionCancelled -> DiscoveryStatus.Cancelled
+    nearby.phase == Phase.Idle && nearby.notice != null -> DiscoveryStatus.Unavailable(nearby.notice)
+    nearby.phase == Phase.Idle && (searchPending || nearby.generation == 0L && nearby.role == null) -> DiscoveryStatus.Starting
     nearby.phase == Phase.Idle -> DiscoveryStatus.Completed
     nearby.role != NearbyRole.Discoverer -> DiscoveryStatus.SessionActive
     nearby.phase == Phase.Starting -> DiscoveryStatus.Starting
@@ -246,7 +250,7 @@ internal fun ReceiveContent(
             if (sessionAction != null) TransferActionButton(sessionAction, onClick = onStop)
             else RescanButton(
                 onRescan = onRescan,
-                enabled = state.discovery != DiscoveryStatus.Starting,
+                enabled = state.discovery != DiscoveryStatus.Starting || activeNotice != null,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp).padding(top = 8.dp, bottom = 16.dp)
             )
         }

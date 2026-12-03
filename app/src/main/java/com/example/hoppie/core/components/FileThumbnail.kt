@@ -1,6 +1,7 @@
 package com.example.hoppie.core.components
 
 import android.content.Context
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
@@ -12,6 +13,7 @@ import android.os.Build
 import android.os.ParcelFileDescriptor
 import android.util.LruCache
 import android.util.Size
+import androidx.annotation.DrawableRes
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -21,18 +23,25 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.painter.BitmapPainter
+import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import com.example.hoppie.R
 import com.example.hoppie.core.utils.FilePreviewHelper
+import com.example.hoppie.core.utils.StorageFormatter
 import java.io.File
 import java.io.InputStream
 import kotlinx.coroutines.Dispatchers
@@ -41,7 +50,6 @@ import kotlinx.coroutines.withContext
 private val ThumbnailBorder = Color(0xFFE3EAF6)
 private val ThumbnailSurface = Color(0xFFF5F8FD)
 
-private val VIDEO_EXTENSIONS = setOf("mp4", "mkv", "mov", "webm", "avi", "3gp", "m4v")
 private val IMAGE_EXTENSIONS = setOf("jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "heif", "tif", "tiff")
 
 private object ThumbnailCache {
@@ -51,6 +59,43 @@ private object ThumbnailCache {
 
     fun put(key: String, bitmap: Bitmap) {
         cache.put(key, bitmap)
+    }
+}
+
+private val smallIconBitmaps = LruCache<Int, ImageBitmap>(6)
+
+private fun smallIconBitmap(resources: Resources, @DrawableRes icon: Int, sampleSize: Int): ImageBitmap =
+    smallIconBitmaps[icon] ?: checkNotNull(
+        BitmapFactory.decodeResource(
+            resources,
+            icon,
+            BitmapFactory.Options().apply {
+                inSampleSize = sampleSize
+                inScaled = false
+            }
+        )
+    ).asImageBitmap().also { smallIconBitmaps.put(icon, it) }
+
+internal suspend fun preloadNavigationIcons(resources: Resources) {
+    withContext(Dispatchers.IO) {
+        smallIconBitmap(resources, R.drawable.send_icon, 8)
+        smallIconBitmap(resources, R.drawable.receive_icon, 8)
+        smallIconBitmap(resources, R.drawable.home_icon, 8)
+        smallIconBitmap(resources, R.drawable.library_icon, 8)
+    }
+}
+
+@Composable
+internal fun smallIconPainter(@DrawableRes icon: Int): Painter {
+    val sampleSize = when (icon) {
+        R.drawable.video_icon -> 4
+        R.drawable.send_icon, R.drawable.receive_icon, R.drawable.home_icon,
+        R.drawable.library_icon, R.drawable.settings_icon -> 8
+        else -> return painterResource(icon)
+    }
+    val resources = LocalResources.current
+    return remember(resources, icon) {
+        BitmapPainter(smallIconBitmap(resources, icon, sampleSize))
     }
 }
 
@@ -67,7 +112,7 @@ internal fun FileThumbnail(
     cornerRadius: Dp = 10.dp,
     fallback: @Composable () -> Unit = {
         Image(
-            painter = painterResource(category.icon),
+            painter = smallIconPainter(category.icon),
             contentDescription = null,
             modifier = Modifier.size(size),
             contentScale = ContentScale.Fit
@@ -136,7 +181,7 @@ private fun loadThumbnailBitmap(
 ): Bitmap? {
     val ext = fileName.substringAfterLast('.', "").lowercase()
     val isPdf = category == FileCategory.Pdf || ext == "pdf" || mimeType == "application/pdf"
-    val isVideo = ext in VIDEO_EXTENSIONS || mimeType?.startsWith("video/") == true
+    val isVideo = StorageFormatter.isVideo(fileName, mimeType)
     val isImage = category == FileCategory.Image || ext in IMAGE_EXTENSIONS || mimeType?.startsWith("image/") == true
 
     if (isPdf && !sha256.isNullOrBlank()) {
@@ -152,8 +197,8 @@ private fun loadThumbnailBitmap(
     if (resolvedUri == null && rawPath == null) return null
 
     return when {
-        isImage -> loadImageThumbnail(context, resolvedUri, rawPath, targetPx)
         isVideo -> loadVideoThumbnail(context, resolvedUri, rawPath, targetPx)
+        isImage -> loadImageThumbnail(context, resolvedUri, rawPath, targetPx)
         isPdf -> loadPdfThumbnail(context, resolvedUri, rawPath, targetPx)
         else -> null
     }

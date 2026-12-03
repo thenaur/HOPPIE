@@ -41,7 +41,12 @@ internal fun SenderInfoCard(offer: IncomingFileOffer) {
             horizontalArrangement = Arrangement.spacedBy(10.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(painterResource(R.drawable.profile_icon), null, Modifier.size(62.dp), contentScale = ContentScale.Fit)
+            Image(
+                painter = painterResource(R.drawable.hoppie_profile),
+                contentDescription = null,
+                modifier = Modifier.size(62.dp),
+                contentScale = ContentScale.Fit
+            )
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(offer.senderName, style = MaterialTheme.typography.titleLarge, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 Text("Sender", style = MaterialTheme.typography.bodyLarge)

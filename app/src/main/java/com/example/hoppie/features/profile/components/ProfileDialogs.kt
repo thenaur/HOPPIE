@@ -543,9 +543,9 @@ internal fun AboutHoppieDialog(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Image(
-                    painter = painterResource(R.drawable.hoppie_profile),
+                    painter = painterResource(R.drawable.hoppie_face),
                     contentDescription = null,
-                    modifier = Modifier.size(68.dp)
+                    modifier = Modifier.size(54.dp)
                 )
                 Spacer(Modifier.height(6.dp))
                 Text("HOPPIE", color = HoppiePurple, style = MaterialTheme.typography.titleLarge)

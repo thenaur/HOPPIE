@@ -38,6 +38,7 @@ import androidx.compose.ui.unit.sp
 import com.example.hoppie.R
 import com.example.hoppie.core.components.FileCategory
 import com.example.hoppie.core.components.FileThumbnail
+import com.example.hoppie.core.components.smallIconPainter
 import com.example.hoppie.core.theme.HoppieFileSize
 import com.example.hoppie.core.theme.HoppiePurple
 import com.example.hoppie.core.utils.StorageFormatter
@@ -55,6 +56,11 @@ private data class FileBadgeStyle(
 
 private fun fileBadgeStyle(file: ReceivedFileEntity): FileBadgeStyle {
     return when {
+        StorageFormatter.isVideo(file.fileName) || file.category == StorageFormatter.CATEGORY_VIDEOS -> FileBadgeStyle(
+            background = Color(0xFFE7F2FE),
+            iconRes = R.drawable.video_icon
+        )
+
         StorageFormatter.isPdf(file.fileName) -> FileBadgeStyle(
             background = Color(0xFFFDECEC),
             iconRes = R.drawable.ic_library_file_pdf,
@@ -220,7 +226,7 @@ private fun LibraryFileBadge(file: ReceivedFileEntity) {
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    painter = painterResource(style.iconRes),
+                    painter = smallIconPainter(style.iconRes),
                     contentDescription = null,
                     modifier = Modifier.size(26.dp)
                 )

@@ -33,7 +33,7 @@ internal fun IncomingFilesScreen(
     onDecline: () -> Unit
 ) {
     BackHandler { if (!state.busy) onDecline() }
-    Surface(Modifier.fillMaxSize(), color = Color.White, contentColor = HoppiePurple) {
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = HoppiePurple) {
         Column {
             TransferHeader(onDecline, title = "Incoming Files", backEnabled = !state.busy)
             FileTransferBackground {

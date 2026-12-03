@@ -1,7 +1,6 @@
 package com.example.hoppie.features.profile
 
 import android.widget.Toast
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
@@ -19,7 +18,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -32,14 +30,12 @@ import com.example.hoppie.features.profile.components.AboutHoppieDialog
 import com.example.hoppie.features.profile.components.AppSettingsDialog
 import com.example.hoppie.features.profile.components.EditDeviceNameDialog
 import com.example.hoppie.features.profile.components.PermissionsStatusDialog
-import com.example.hoppie.features.profile.components.ProfileHeader
 import com.example.hoppie.features.profile.components.ProfileIdentitySection
 import com.example.hoppie.features.profile.components.ProfileSettingItem
 import com.example.hoppie.features.profile.components.ProfileSettingsCard
 import com.example.hoppie.features.profile.components.SaveLocationDialog
 import com.example.hoppie.features.profile.components.StorageBreakdownDialog
 
-private val ProfileScreenBackground = Color(0xFFF6F8FC)
 
 private enum class ActiveProfileDialog {
     EditDeviceName,
@@ -52,8 +48,6 @@ private enum class ActiveProfileDialog {
 
 @Composable
 internal fun ProfileScreen(
-    unreadNotificationsCount: Int = 0,
-    onOpenNotifications: () -> Unit = {},
     viewModel: ProfileViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -66,8 +60,6 @@ internal fun ProfileScreen(
 
     ProfileScreenContent(
         state = state,
-        unreadNotificationsCount = unreadNotificationsCount,
-        onOpenNotifications = onOpenNotifications,
         onEditDeviceName = { activeDialog = ActiveProfileDialog.EditDeviceName },
         onOpenSaveLocation = { activeDialog = ActiveProfileDialog.SaveLocation },
         onOpenStorage = {
@@ -145,8 +137,6 @@ internal fun ProfileScreen(
 @Composable
 internal fun ProfileScreenContent(
     state: ProfileUiState,
-    unreadNotificationsCount: Int = 0,
-    onOpenNotifications: () -> Unit = {},
     onEditDeviceName: () -> Unit,
     onOpenSaveLocation: () -> Unit,
     onOpenStorage: () -> Unit,
@@ -202,8 +192,7 @@ internal fun ProfileScreenContent(
 
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .background(ProfileScreenBackground),
+            .fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -211,13 +200,9 @@ internal fun ProfileScreenContent(
                 .widthIn(max = 560.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 16.dp, vertical = 6.dp),
+                .padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            ProfileHeader(
-                unreadNotificationsCount = unreadNotificationsCount,
-                onOpenNotifications = onOpenNotifications
-            )
             Spacer(Modifier.height(14.dp))
             ProfileIdentitySection(
                 deviceName = state.deviceName,

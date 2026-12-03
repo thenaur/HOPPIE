@@ -53,7 +53,9 @@ class NotificationsViewModel(application: Application) : AndroidViewModel(applic
     }.stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = NotificationsUiState()
+        initialValue = store.notifications.value.let { items ->
+            NotificationsUiState(items = items, unreadCount = items.count { !it.isRead })
+        }
     )
 
     fun onSelectFilter(filter: NotificationFilter) {

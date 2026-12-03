@@ -126,7 +126,7 @@ internal fun TransferScreenLayout(
     footer: @Composable () -> Unit,
     content: LazyListScope.() -> Unit
 ) {
-    Surface(Modifier.fillMaxSize(), color = Color.White, contentColor = HoppiePurple) {
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = HoppiePurple) {
         Column {
             TransferHeader(onBack, title = "Transferring Files", backEnabled = backEnabled)
             FileTransferBackground {

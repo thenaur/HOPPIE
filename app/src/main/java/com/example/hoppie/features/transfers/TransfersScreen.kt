@@ -1,7 +1,6 @@
 package com.example.hoppie.features.transfers
 
 import android.text.format.DateUtils
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.PaddingValues
@@ -30,10 +29,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hoppie.core.theme.HoppieFileSize
 import com.example.hoppie.core.theme.HoppiePurple
-import com.example.hoppie.features.home.components.HomeHeader
 import com.example.hoppie.features.send.FileTransferState
 import com.example.hoppie.features.send.formatFileSize
 import com.example.hoppie.features.send.isPayloadTransferActive
@@ -42,36 +39,11 @@ import com.example.hoppie.features.transfers.components.TransferRecordCard
 import com.example.hoppie.features.transfers.components.TransferStatusFilters
 
 @Composable
-internal fun TransfersScreen(
-    sending: FileTransferState?,
-    receiving: FileTransferState?,
-    focusOngoingKey: Int = 0,
-    unreadNotificationsCount: Int = 0,
-    onOpenNotifications: () -> Unit = {},
-    onOpenActive: (received: Boolean) -> Unit
-) {
-    val context = LocalContext.current
-    val history = remember(context) { CompletedTransferHistory(context).observe() }
-    val records by history.collectAsStateWithLifecycle(initialValue = null)
-    TransfersContent(
-        records = records,
-        sending = sending,
-        receiving = receiving,
-        focusOngoingKey = focusOngoingKey,
-        unreadNotificationsCount = unreadNotificationsCount,
-        onOpenNotifications = onOpenNotifications,
-        onOpenActive = onOpenActive
-    )
-}
-
-@Composable
 internal fun TransfersContent(
     records: List<CompletedTransfer>?,
     sending: FileTransferState?,
     receiving: FileTransferState?,
     focusOngoingKey: Int = 0,
-    unreadNotificationsCount: Int = 0,
-    onOpenNotifications: () -> Unit = {},
     onOpenActive: (Boolean) -> Unit
 ) {
     val sendingActive = sending.isPayloadTransferActive
@@ -84,19 +56,13 @@ internal fun TransfersContent(
         if (hasActive) filter = TransferStatusFilter.Ongoing
     }
     var openedId by rememberSaveable { mutableStateOf<String?>(null) }
-    Box(Modifier.fillMaxSize().background(Color.White), contentAlignment = Alignment.TopCenter) {
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
         key(filter) {
             LazyColumn(
                 modifier = Modifier.widthIn(max = 560.dp).fillMaxSize(),
-                contentPadding = PaddingValues(horizontal = 18.dp, vertical = 10.dp),
+                contentPadding = PaddingValues(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 10.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                item {
-                    HomeHeader(
-                        unreadNotificationsCount = unreadNotificationsCount,
-                        onNotifications = onOpenNotifications
-                    )
-                }
                 item { SectionHeading("Transfers") }
                 item { TransferStatusFilters(filter) { filter = it } }
                 if (filter == TransferStatusFilter.Ongoing) {

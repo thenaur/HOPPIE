@@ -15,11 +15,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.lifecycle.lifecycleScope
+import com.example.hoppie.core.components.preloadNavigationIcons
 import com.example.hoppie.core.navigation.AppNavGraph
 import com.example.hoppie.core.navigation.AppReopenCoordinator
 import com.example.hoppie.core.navigation.LocalSuppressReopen
 import com.example.hoppie.core.theme.HOPPIETheme
+import com.example.hoppie.features.home.components.preloadHomeMascot
 import com.example.hoppie.features.onboarding.OnboardingScreen
+import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
 
@@ -38,6 +42,11 @@ class MainActivity : ComponentActivity() {
                 0xFF302078.toInt()
             )
         )
+
+        lifecycleScope.launch {
+            preloadHomeMascot(resources)
+            preloadNavigationIcons(resources)
+        }
 
         setContent {
             HOPPIETheme {

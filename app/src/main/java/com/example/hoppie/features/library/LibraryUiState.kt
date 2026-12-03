@@ -18,7 +18,8 @@ enum class LibraryCategoryFilter(
     Presentations("Presentations", R.drawable.ppt_icon),
     Pdf("PDF", R.drawable.pdf_icon),
     Images("Images", R.drawable.images_icon),
-    Programming("Programming", R.drawable.programming_icon);
+    Programming("Programming", R.drawable.programming_icon),
+    Videos("Videos", R.drawable.video_icon);
 
     fun matches(file: ReceivedFileEntity): Boolean {
         if (this == All) return true
@@ -29,6 +30,7 @@ enum class LibraryCategoryFilter(
             Presentations -> detected == FileCategory.Presentation
             Pdf -> detected == FileCategory.Pdf
             Images -> detected == FileCategory.Image || file.category == StorageFormatter.CATEGORY_IMAGES
+            Videos -> detected == FileCategory.Video || file.category == StorageFormatter.CATEGORY_VIDEOS
             Programming -> detected == FileCategory.Code || file.category == StorageFormatter.CATEGORY_CODE
         }
     }
@@ -39,7 +41,8 @@ enum class LibraryCategoryFilter(
             Presentations,
             Pdf,
             Images,
-            Programming
+            Programming,
+            Videos
         )
     }
 }

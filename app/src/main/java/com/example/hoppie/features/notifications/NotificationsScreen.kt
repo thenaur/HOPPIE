@@ -53,7 +53,6 @@ import com.example.hoppie.core.theme.HoppiePurple
 import com.example.hoppie.data.local.HoppieNotificationRecord
 import com.example.hoppie.data.local.NotificationCategory
 
-private val ScreenBackground = Color(0xFFF6F8FC)
 private val UnreadCardFill = Color(0xFFEEF3FD)
 private val CardBorder = Color(0xFFDDE6F5)
 private val ActiveChipFill = Color(0xFF45429A)
@@ -89,8 +88,7 @@ internal fun NotificationsScreenContent(
 ) {
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .background(ScreenBackground),
+            .fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(

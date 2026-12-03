@@ -114,13 +114,10 @@ class LibraryViewModel(application: Application) : AndroidViewModel(application)
         initialValue = LibraryUiState()
     )
 
-    init {
-        syncLocalStorage()
-    }
-
     fun syncLocalStorage() {
+        if (isSyncing.value) return
+        isSyncing.value = true
         viewModelScope.launch {
-            isSyncing.value = true
             try {
                 repository.syncFromDeviceStorage()
             } finally {

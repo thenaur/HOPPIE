@@ -12,7 +12,6 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -21,14 +20,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.hoppie.core.utils.FilePreviewHelper
 import com.example.hoppie.data.local.entities.ReceivedFileEntity
-import com.example.hoppie.data.repository.LibrarySortOption
-import com.example.hoppie.di.LibraryContainer
-import com.example.hoppie.features.home.components.HomeHeader
 import com.example.hoppie.features.home.components.HomeMascot
+import com.example.hoppie.features.home.components.HomeMascotMaxHeight
 import com.example.hoppie.features.home.components.RecentFilesSection
 import com.example.hoppie.features.home.components.SendReceiveButtons
 import com.example.hoppie.features.library.LibraryPreviewState
@@ -40,26 +37,18 @@ fun HomeScreen(
     onSend: () -> Unit,
     onReceive: () -> Unit,
     onSeeAll: () -> Unit,
-    unreadNotificationsCount: Int = 0,
-    onOpenNotifications: () -> Unit = {}
+    sharedHeaderHeight: Dp = 0.dp,
+    receivedFiles: List<ReceivedFileEntity> = emptyList()
 ) {
     val context = LocalContext.current
-    val repository = remember(context) { LibraryContainer.libraryRepository(context) }
     val profilePrefs = remember(context) {
         context.applicationContext.getSharedPreferences("hoppie_profile_prefs", Context.MODE_PRIVATE)
     }
-    val receivedFiles by remember(repository) {
-        repository.observeFiles(searchQuery = "", category = null, sortOption = LibrarySortOption.Newest)
-    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val recentFiles = remember(receivedFiles) {
         receivedFiles.take(3).map { it.toRecentFile() }
     }
     val scope = rememberCoroutineScope()
     var previewState by remember { mutableStateOf<LibraryPreviewState?>(null) }
-
-    LaunchedEffect(repository) {
-        repository.syncFromDeviceStorage()
-    }
 
     fun loadPreview(file: ReceivedFileEntity, pageIndex: Int = 0) {
         previewState = LibraryPreviewState(
@@ -90,17 +79,14 @@ fun HomeScreen(
     }
 
     BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.TopCenter) {
-        val mascotHeight = (maxHeight * 0.42f).coerceIn(200.dp, 320.dp)
-        val heroSpacing = (maxHeight * 0.045f).coerceIn(10.dp, 32.dp)
+        val availableHeight = maxHeight + sharedHeaderHeight
+        val mascotHeight = (availableHeight * 0.42f).coerceIn(200.dp, HomeMascotMaxHeight)
+        val heroSpacing = (availableHeight * 0.045f).coerceIn(10.dp, 32.dp)
         Column(
             modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()
-                .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 6.dp),
+                .verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
-            HomeHeader(
-                unreadNotificationsCount = unreadNotificationsCount,
-                onNotifications = onOpenNotifications
-            )
             Spacer(Modifier.height(heroSpacing))
             HomeMascot(Modifier.fillMaxWidth().height(mascotHeight))
             Spacer(Modifier.height(9.dp))

@@ -119,7 +119,7 @@ internal fun SendScreen(
 
     val activeNotice = state.connectionNotice ?: idleNotice
 
-    Surface(modifier = Modifier.fillMaxSize(), color = Color.White, contentColor = HoppiePurple) {
+    Surface(modifier = Modifier.fillMaxSize(), color = Color.Transparent, contentColor = HoppiePurple) {
         FileTransferBackground {
             Column(modifier = Modifier.widthIn(max = 560.dp).fillMaxSize()) {
                 TransferHeader(

@@ -6,6 +6,7 @@ import java.util.Locale
 object StorageFormatter {
     const val CATEGORY_DOCUMENTS = "Documents"
     const val CATEGORY_IMAGES = "Images"
+    const val CATEGORY_VIDEOS = "Videos"
     const val CATEGORY_CODE = "Code"
 
     private val documentExtensions = setOf(
@@ -14,6 +15,7 @@ object StorageFormatter {
     private val imageExtensions = setOf(
         "jpg", "jpeg", "png", "gif", "webp", "bmp", "heic", "svg", "tif", "tiff"
     )
+    private val videoExtensions = setOf("mp4", "mkv", "mov", "webm", "avi", "3gp", "m4v")
     private val codeExtensions = setOf(
         "java", "py", "sql", "kt", "kts", "js", "ts", "tsx", "jsx", "c", "cpp", "h", "hpp",
         "cs", "go", "rs", "rb", "php", "swift", "json", "xml", "html", "css", "sh", "yaml", "yml", "ipynb"
@@ -40,6 +42,7 @@ object StorageFormatter {
         return when (ext) {
             in documentExtensions -> CATEGORY_DOCUMENTS
             in imageExtensions -> CATEGORY_IMAGES
+            in videoExtensions -> CATEGORY_VIDEOS
             in codeExtensions -> CATEGORY_CODE
             else -> CATEGORY_DOCUMENTS
         }
@@ -51,9 +54,14 @@ object StorageFormatter {
     fun isImage(fileName: String): Boolean =
         fileName.substringAfterLast('.', "").lowercase(Locale.ROOT) in imageExtensions
 
+    fun isVideo(fileName: String, mimeType: String? = null): Boolean =
+        fileName.substringAfterLast('.', "").lowercase(Locale.ROOT) in videoExtensions ||
+            mimeType?.startsWith("video/", ignoreCase = true) == true
+
     fun mimeTypeForFileName(fileName: String): String {
         return when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
             "pdf" -> "application/pdf"
+            "mp4" -> "video/mp4"
             "png" -> "image/png"
             "jpg", "jpeg" -> "image/jpeg"
             "webp" -> "image/webp"

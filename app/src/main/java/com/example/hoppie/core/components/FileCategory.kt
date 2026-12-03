@@ -2,16 +2,19 @@ package com.example.hoppie.core.components
 
 import androidx.annotation.DrawableRes
 import com.example.hoppie.R
+import com.example.hoppie.core.utils.StorageFormatter
 
 internal enum class FileCategory(@field:DrawableRes val icon: Int) {
     Pdf(R.drawable.pdf_icon),
     Document(R.drawable.doc_icon),
     Image(R.drawable.images_icon),
+    Video(R.drawable.video_icon),
     Presentation(R.drawable.ppt_icon),
     Code(R.drawable.programming_icon);
 
     companion object {
         fun from(name: String, mimeType: String? = null): FileCategory {
+            if (StorageFormatter.isVideo(name, mimeType)) return Video
             return when (name.substringAfterLast('.', "").lowercase()) {
                 "pdf" -> Pdf
                 "ppt", "pptx", "odp" -> Presentation

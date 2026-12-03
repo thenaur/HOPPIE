@@ -43,7 +43,7 @@ internal fun DuplicateFilesScreen(
     onCopy: () -> Unit
 ) {
     BackHandler { if (!busy) onBack() }
-    Surface(Modifier.fillMaxSize(), color = Color.White, contentColor = HoppiePurple) {
+    Surface(Modifier.fillMaxSize(), color = Color.Transparent, contentColor = HoppiePurple) {
         Column {
             TransferHeader(onBack, title = "Duplicate Files", backEnabled = !busy)
             FileTransferBackground {

@@ -3,6 +3,7 @@ package com.example.hoppie.features.profile
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.hoppie.data.local.ProfilePreferences
 import com.example.hoppie.data.repository.StorageUsageBreakdown
 import com.example.hoppie.di.ProfileContainer
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -19,8 +20,15 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
 
     val uiState: StateFlow<ProfileUiState> = combine(
         repository.preferences,
-        storageUsage
-    ) { prefs, usage ->
+        storageUsage,
+        ::profileState
+    ).stateIn(
+        scope = viewModelScope,
+        started = SharingStarted.WhileSubscribed(5_000L),
+        initialValue = profileState(repository.preferences.value, storageUsage.value)
+    )
+
+    private fun profileState(prefs: ProfilePreferences, usage: StorageUsageBreakdown) =
         ProfileUiState(
             deviceName = prefs.deviceName,
             saveLocation = prefs.saveLocation,
@@ -28,15 +36,6 @@ class ProfileViewModel(application: Application) : AndroidViewModel(application)
             autoSkipDuplicates = prefs.autoSkipDuplicates,
             autoCachePreviews = prefs.autoCachePreviews
         )
-    }.stateIn(
-        scope = viewModelScope,
-        started = SharingStarted.WhileSubscribed(5_000L),
-        initialValue = ProfileUiState()
-    )
-
-    init {
-        refreshStorage()
-    }
 
     fun refreshStorage() {
         viewModelScope.launch {

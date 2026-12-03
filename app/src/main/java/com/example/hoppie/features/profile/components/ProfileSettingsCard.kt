@@ -30,6 +30,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.hoppie.R
+import com.example.hoppie.core.components.smallIconPainter
 import com.example.hoppie.core.theme.HoppieFileSize
 import com.example.hoppie.core.theme.HoppiePurple
 
@@ -91,7 +92,7 @@ private fun ProfileSettingRow(item: ProfileSettingItem) {
             contentAlignment = Alignment.Center
         ) {
             Image(
-                painter = painterResource(item.iconRes),
+                painter = smallIconPainter(item.iconRes),
                 contentDescription = null,
                 modifier = Modifier.size(item.iconSize),
                 contentScale = ContentScale.Fit

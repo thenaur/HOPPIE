@@ -26,7 +26,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -45,7 +44,6 @@ import com.example.hoppie.data.repository.LibrarySortOption
 import com.example.hoppie.features.library.components.DeleteFileConfirmDialog
 import com.example.hoppie.features.library.components.FileInfoDialog
 import com.example.hoppie.features.library.components.FilePreviewDialog
-import com.example.hoppie.features.library.components.LibraryBrandHeader
 import com.example.hoppie.features.library.components.LibraryCategoryCardsGrid
 import com.example.hoppie.features.library.components.LibraryFileGridCard
 import com.example.hoppie.features.library.components.LibraryFileListCard
@@ -53,13 +51,9 @@ import com.example.hoppie.features.library.components.LibraryFilesSectionHeader
 import com.example.hoppie.features.library.components.LibrarySearchBar
 import com.example.hoppie.features.library.components.LibraryTitleSection
 
-private val LibraryTopTint = Color(0xFFE7EEF9)
-
 @Composable
 internal fun LibraryScreen(
     onRedistributeFile: FileRedistributionHook? = null,
-    unreadNotificationsCount: Int = 0,
-    onOpenNotifications: () -> Unit = {},
     viewModel: LibraryViewModel = viewModel()
 ) {
     val context = LocalContext.current
@@ -71,8 +65,6 @@ internal fun LibraryScreen(
 
     LibraryScreenContent(
         state = state,
-        unreadNotificationsCount = unreadNotificationsCount,
-        onOpenNotifications = onOpenNotifications,
         onSearchQueryChange = viewModel::onSearchQueryChange,
         onSelectCategory = viewModel::onSelectCategory,
         onSelectSort = viewModel::onSelectSort,
@@ -125,8 +117,6 @@ internal fun LibraryScreen(
 @Composable
 internal fun LibraryScreenContent(
     state: LibraryUiState,
-    unreadNotificationsCount: Int = 0,
-    onOpenNotifications: () -> Unit = {},
     onSearchQueryChange: (String) -> Unit,
     onSelectCategory: (LibraryCategoryFilter) -> Unit,
     onSelectSort: (LibrarySortOption) -> Unit,
@@ -136,18 +126,9 @@ internal fun LibraryScreenContent(
     onShowFileInfo: (ReceivedFileEntity) -> Unit,
     onRequestDeleteFile: (ReceivedFileEntity) -> Unit
 ) {
-    val backgroundBrush = Brush.verticalGradient(
-        colorStops = arrayOf(
-            0.0f to LibraryTopTint,
-            0.18f to Color.White,
-            1.0f to Color.White
-        )
-    )
-
     Box(
         modifier = Modifier
-            .fillMaxSize()
-            .background(backgroundBrush),
+            .fillMaxSize(),
         contentAlignment = Alignment.TopCenter
     ) {
         Column(
@@ -155,12 +136,8 @@ internal fun LibraryScreenContent(
                 .widthIn(max = 560.dp)
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 18.dp, vertical = 6.dp)
+                .padding(start = 18.dp, end = 18.dp, bottom = 6.dp)
         ) {
-            LibraryBrandHeader(
-                unreadNotificationsCount = unreadNotificationsCount,
-                onOpenNotifications = onOpenNotifications
-            )
             Spacer(Modifier.height(10.dp))
             LibraryTitleSection()
             Spacer(Modifier.height(12.dp))
